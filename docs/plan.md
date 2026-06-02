@@ -92,11 +92,45 @@ The `/translate` page surfaces a **Try a sample** picker that loads the prose fo
 
 ---
 
+## Phase 1.0 — Backend wiring (in-memory)
+
+Phase 1.0 lands the first end-to-end backend slice without touching Foundry or Cosmos. The goal is a real REST surface the frontend can hit, with a deterministic stub for the orchestrator, real domain models, the first non-stub KB ingester, and full unit test coverage — so Phase 1.1+ can replace one component at a time without breaking the contract.
+
+**What shipped:**
+
+- **Domain (`api/CloudTranslator.Domain`).** Records for `Run`, `SourceArtifact`, `MappingRow`, `WafFindings`, `CostBreakdownEntry`, `CostSummary`, and `RunRequest`. Five enums (`SourceCloud`, `RunStatus`, `SourceArtifactKind`, `MappingLayer`, `CostBreakdownKind`). `RunJsonOptions.CreateDefault()` returns a JSON profile (camelCase + `JsonStringEnumConverter(JsonNamingPolicy.CamelCase)` + null-omission) so wire shape exactly matches the TypeScript `Run` interface in `web/app/_data/runs.ts`.
+- **Memory (`api/CloudTranslator.Memory`).** `IRunStore` interface and `InMemoryRunStore` (concurrent-dictionary backed, thread-safe). Pre-seeded from `RunSeedData.Build()` with the same four demo runs the frontend ships, so the dashboard renders identically whether `NEXT_PUBLIC_API_BASE_URL` is set or not. Phase 1.1 swaps this for a Cosmos-backed implementation behind the same interface.
+- **Agents (`api/CloudTranslator.Agents`).** `IRunOrchestrator` interface and `StubRunOrchestrator` — a deterministic implementation that validates input, computes the intermediate cloud (AWS↔GCP), synthesizes a title, generates a 5-row mapping table, and stamps a placeholder cost/WAF/IaC summary. Constructor accepts an injectable `TimeProvider` for test determinism. Phase 1.1 replaces it with `FoundryRunOrchestrator` calling the real agent topology.
+- **API (`api/CloudTranslator.Api`).** Wired DI registers both `IRunStore` and `IRunOrchestrator` as singletons. New `RunEndpoints` module exposes:
+  - `GET  /api/runs` — list all runs (newest first).
+  - `GET  /api/runs/{id}` — fetch a single run (200 or 404).
+  - `POST /api/runs` — create a run (201 + `Location` header, 400 on bad input).
+  JSON config is shared with the domain layer via `RunJsonOptions.CreateDefault()` so server-side serialization matches the frontend types byte-for-byte.
+- **First real ingester (`kb/indexer/Ingesters/AzureRegionsIngester.cs`).** Curated catalog of 30 Azure regions plus 4 geography summary docs. Every doc carries `Cloud="azure"` + `Category="region"` + pairing/availability-zone notes + tags for downstream filtering. Zero external network calls at indexing time. Phase 1.1 adds the AWS and GCP region catalogs alongside.
+- **Tests (`api/CloudTranslator.Tests`).** 24 xUnit tests across 5 files: `InMemoryRunStoreTests`, `StubRunOrchestratorTests`, `AgentPromptsTests`, `RunSerializationTests`, `AzureRegionsIngesterTests`. All green; verifies wire-shape contract, mapping branching, ID generation, store concurrency semantics, ingester catalog completeness, and roundtrip JSON serialization.
+- **Frontend API client (`web/app/_lib/api.ts`).** Typed wrapper around `fetch` exposing `apiBase()`, `isApiConfigured()`, `fetchVersion()`, `fetchRuns()`, `fetchRun(id)`, `createRun(req)`. Re-exports the existing `Run` types from `_data/runs.ts` so there's one source of truth for the shape. `ApiError` distinguishes 404 from transport errors.
+- **`ApiStatusBadge`** (`web/app/_components/ApiStatusBadge.tsx`). Client-only pill in the site nav that reads "API: mock" by default and flips to "API: live" or "API: down" on mount when `NEXT_PUBLIC_API_BASE_URL` is configured. Probes `/api/version` once on mount — no polling. The badge is the visible contract between the static-export mock state and the live backend.
+
+**Out of scope for Phase 1.0 (intentionally deferred to 1.1+):**
+
+- Real Foundry agent calls — `StubRunOrchestrator` returns synthetic output.
+- Cosmos persistence — `InMemoryRunStore` resets on every process restart.
+- MSAL auth on the frontend, JWT validation on the backend.
+- Client-side hydration of the dashboard / run detail pages — static export still wins; the badge tells you whether live data is reachable.
+- The remaining 22 KB ingesters (AWS regions, GCP regions, AWS↔Azure service map, GCP↔Azure service map, Cosmos vs DynamoDB vs Firestore comparisons, WAF pillar notes, pricing notes, network topology mappings, identity mappings, observability mappings, …).
+- Real per-run cost metering — `Cost` field is zeroed; Phase 1.1 pulls actuals from the Foundry usage callbacks.
+
+**Verified:** `dotnet build api/CloudTranslator.slnx --configuration Release /warnaserror` → 0/0; `dotnet test --no-build` → 24/24 passing; `npm run typecheck && lint && build` → clean, 11 static pages still generated.
+
+---
+
 ## Current status
 
 ✅ **Phase 0 — Foundation** complete. Bicep modules build clean, .NET 10 solution builds 0/0, KB indexer compiles, Next.js shell scaffolded, CI workflows in place, initial commit on `main`.
 
-🚧 **Phase 0.5 — Frontend pages + plan refresh** in progress. Adding `/translate`, `/dashboard`, `/runs/[id]`, `/help`, shared layout, and per-run cost surfaces.
+✅ **Phase 0.5 — Frontend pages + sample inputs** complete. Translate / Dashboard / Run detail / Help routes ship with seeded mock data; 4 curated samples wired into the form picker.
 
-⏭ **Phase 1 — Agent wiring** queued. Orchestrator + 9 specialists registered, first ingester implementations, live API endpoints, MSAL auth, real per-run cost hookup.
+✅ **Phase 1.0 — Backend wiring (in-memory)** complete. Real `/api/runs` surface, deterministic stub orchestrator, in-memory store seeded to match frontend, first non-stub ingester (Azure regions), frontend API client + status badge, 24 unit tests green.
+
+🚧 **Phase 1.1 — Foundry agents + Cosmos persistence** queued. Replace `StubRunOrchestrator` with `FoundryRunOrchestrator` (10-agent topology), swap `InMemoryRunStore` for `CosmosRunStore`, add MSAL auth + JWT validation, hydrate frontend pages via the API client, real per-run cost metering.
 

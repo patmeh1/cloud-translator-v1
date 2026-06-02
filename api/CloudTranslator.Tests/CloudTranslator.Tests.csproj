@@ -27,6 +27,7 @@
     <ProjectReference Include="..\CloudTranslator.Diagrams\CloudTranslator.Diagrams.csproj" />
     <ProjectReference Include="..\CloudTranslator.Iac\CloudTranslator.Iac.csproj" />
     <ProjectReference Include="..\CloudTranslator.Cost\CloudTranslator.Cost.csproj" />
+    <ProjectReference Include="..\..\kb\indexer\CloudTranslator.KbIndexer.csproj" />
   </ItemGroup>
 
 </Project>

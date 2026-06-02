@@ -1,7 +1,24 @@
 using Azure.Monitor.OpenTelemetry.AspNetCore;
+using CloudTranslator.Agents;
+using CloudTranslator.Api;
+using CloudTranslator.Domain;
 using CloudTranslator.Knowledge;
+using CloudTranslator.Memory;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ---- JSON: camelCase + enums as strings so the wire shape matches the TS frontend ----
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    var defaults = RunJsonOptions.CreateDefault();
+    options.SerializerOptions.PropertyNamingPolicy = defaults.PropertyNamingPolicy;
+    options.SerializerOptions.DictionaryKeyPolicy = defaults.DictionaryKeyPolicy;
+    options.SerializerOptions.DefaultIgnoreCondition = defaults.DefaultIgnoreCondition;
+    foreach (var converter in defaults.Converters)
+    {
+        options.SerializerOptions.Converters.Add(converter);
+    }
+});
 
 // ---- Configuration: bind Foundry options (env: FOUNDRY__*) ----
 builder.Services.Configure<FoundryOptions>(builder.Configuration.GetSection("Foundry"));
@@ -15,6 +32,11 @@ builder.Services.AddSingleton(sp =>
     }
     return new FoundryClientFactory(opts);
 });
+
+// ---- Phase 1.0 services: in-memory run store + stub orchestrator ----
+// Phase 1.1 swaps these for CosmosRunStore + FoundryRunOrchestrator.
+builder.Services.AddSingleton<IRunStore, InMemoryRunStore>();
+builder.Services.AddSingleton<IRunOrchestrator, StubRunOrchestrator>();
 
 // ---- Observability: Azure Monitor OpenTelemetry (no-op when conn string missing) ----
 var appInsightsConn = builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"];
@@ -47,12 +69,15 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "cloud-tra
 app.MapGet("/health/ready", (FoundryClientFactory _) => Results.Ok(new { status = "ready" }))
     .WithName("Ready");
 
-// ---- API surface (Phase 0 stub — real endpoints arrive with Agents wiring) ----
+// ---- API surface (Phase 1.0 — in-memory store + stub orchestrator) ----
 app.MapGet("/api/version", () => new
 {
     name = "Cloud Translator API",
-    version = "0.1.0-alpha",
-    framework = ".NET 10"
+    version = "0.2.0-alpha",
+    framework = ".NET 10",
+    phase = "1.0"
 }).WithName("Version");
+
+app.MapRunEndpoints();
 
 app.Run();

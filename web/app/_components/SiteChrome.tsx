@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ApiStatusBadge } from "./ApiStatusBadge";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -27,6 +28,9 @@ export function SiteNav() {
               {link.label}
             </Link>
           ))}
+          <span className="ml-2 hidden sm:inline-flex">
+            <ApiStatusBadge />
+          </span>
         </nav>
       </div>
     </header>

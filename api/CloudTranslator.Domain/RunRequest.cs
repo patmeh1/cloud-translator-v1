@@ -1,0 +1,26 @@
+namespace CloudTranslator.Domain;
+
+/// <summary>
+/// What the client POSTs to <c>/api/runs</c> to kick off a translation.
+/// Either <see cref="SourceArtifact"/> or <see cref="Prose"/> (or both) must be supplied.
+/// </summary>
+public sealed record RunRequest
+{
+    /// <summary>Source cloud declared by the user. Intake agent verifies in Phase 1.1.</summary>
+    public required SourceCloud SourceCloud { get; init; }
+
+    /// <summary>Free-form prose description of the source architecture.</summary>
+    public string? Prose { get; init; }
+
+    /// <summary>Original artifact (file upload / sample reference / pasted IaC).</summary>
+    public SourceArtifact? SourceArtifact { get; init; }
+
+    /// <summary>Target Azure region (e.g. <c>swedencentral</c>).</summary>
+    public string? TargetRegion { get; init; }
+
+    /// <summary>
+    /// Optional human-friendly title. If null, the orchestrator synthesizes one
+    /// from the source cloud + sample name.
+    /// </summary>
+    public string? Title { get; init; }
+}

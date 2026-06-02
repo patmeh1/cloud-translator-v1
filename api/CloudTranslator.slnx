@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="../kb/indexer/CloudTranslator.KbIndexer.csproj" />
   <Project Path="CloudTranslator.Agents/CloudTranslator.Agents.csproj" />
   <Project Path="CloudTranslator.Api/CloudTranslator.Api.csproj" />
   <Project Path="CloudTranslator.Cost/CloudTranslator.Cost.csproj" />
