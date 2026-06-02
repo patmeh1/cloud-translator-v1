@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SAMPLES, getSample } from "../_data/samples";
+import { createRun, isApiConfigured } from "../_lib/api";
+import type { SourceArtifact, SourceCloud } from "../_data/runs";
 
 type Cloud = "aws" | "gcp" | "unknown";
 type Region = "swedencentral" | "westeurope" | "canadacentral" | "centralus";
@@ -14,6 +16,25 @@ const REGIONS: { value: Region; label: string }[] = [
   { value: "centralus", label: "Central US" },
 ];
 
+/** Best-effort mapping from file extension → SourceArtifact.kind. */
+function artifactKindFor(name: string): SourceArtifact["kind"] {
+  const lower = name.toLowerCase();
+  if (
+    lower.endsWith(".png") ||
+    lower.endsWith(".jpg") ||
+    lower.endsWith(".jpeg") ||
+    lower.endsWith(".pdf") ||
+    lower.endsWith(".xml")
+  ) {
+    return "diagram";
+  }
+  if (lower.endsWith(".tf")) return "terraform";
+  if (lower.endsWith(".yaml") || lower.endsWith(".yml") || lower.endsWith(".json")) {
+    return "kubernetes";
+  }
+  return "prose";
+}
+
 export default function TranslatePage() {
   const router = useRouter();
   const [cloud, setCloud] = useState<Cloud>("aws");
@@ -21,10 +42,12 @@ export default function TranslatePage() {
   const [prose, setProse] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
   const [targetRunId, setTargetRunId] = useState<string>(
     "run_01HXX8N4Q9L7DM",
   );
+  const apiOn = isApiConfigured();
 
   function loadSample(id: string) {
     const sample = getSample(id);
@@ -57,13 +80,42 @@ export default function TranslatePage() {
     if (activeSampleId) setActiveSampleId(null);
   }
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitting(true);
-    // Phase 0.5: simulate a run start by navigating to the matching mock run.
-    // Phase 1: POST /api/runs with the multipart form, then navigate to the
-    // returned run id.
-    setTimeout(() => router.push(`/runs/${targetRunId}`), 600);
+    setSubmitError(null);
+
+    if (!apiOn) {
+      // Mock path: same Phase 0.5 behaviour — navigate to the matching sample.
+      setTimeout(() => router.push(`/runs/${targetRunId}`), 600);
+      return;
+    }
+
+    // Live path: POST a real RunRequest. Note: image bytes are NOT uploaded
+    // yet — Phase 1.0 just records the filename + kind so the orchestrator
+    // can synthesize a placeholder. Real multipart vision input lands in 1.1.
+    try {
+      // "unknown" → default to AWS for now (the Intake agent will infer
+      // properly in 1.1). The form requires a value to keep API schema sane.
+      const sourceCloud: SourceCloud = cloud === "gcp" ? "gcp" : "aws";
+      const artifact: SourceArtifact | undefined = fileName
+        ? {
+            kind: artifactKindFor(fileName),
+            name: fileName,
+            prose: prose.trim() || undefined,
+          }
+        : undefined;
+      const run = await createRun({
+        sourceCloud,
+        prose: prose.trim() || undefined,
+        sourceArtifact: artifact,
+        targetRegion: region,
+      });
+      router.push(`/runs/${run.id}`);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : String(err));
+      setSubmitting(false);
+    }
   }
 
   const activeSample = activeSampleId ? getSample(activeSampleId) : null;
@@ -239,18 +291,26 @@ export default function TranslatePage() {
           </select>
         </fieldset>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-6 dark:border-zinc-800">
-          <p className="text-xs text-zinc-500">
-            Phase 0.5 demo — clicking <em>Start</em> opens the matching sample
-            run. Live agents land in Phase 1.
-          </p>
-          <button
-            type="submit"
-            disabled={submitting || (!fileName && prose.trim().length === 0)}
-            className="rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-          >
-            {submitting ? "Starting…" : "Start translation"}
-          </button>
+        <div className="flex flex-col gap-3 border-t border-zinc-200 pt-6 dark:border-zinc-800">
+          {submitError && (
+            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
+              {submitError}
+            </p>
+          )}
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-zinc-500">
+              {apiOn
+                ? "Live API · clicking Start posts to /api/runs and opens the new run."
+                : "Phase 0.5 demo · clicking Start opens the matching sample run."}
+            </p>
+            <button
+              type="submit"
+              disabled={submitting || (!fileName && prose.trim().length === 0)}
+              className="rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            >
+              {submitting ? "Starting…" : "Start translation"}
+            </button>
+          </div>
         </div>
       </form>
     </div>

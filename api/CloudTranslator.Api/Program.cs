@@ -35,7 +35,10 @@ builder.Services.AddSingleton(sp =>
 
 // ---- Phase 1.0 services: in-memory run store + stub orchestrator ----
 // Phase 1.1 swaps these for CosmosRunStore + FoundryRunOrchestrator.
-builder.Services.AddSingleton<IRunStore, InMemoryRunStore>();
+// Use an explicit factory so DI doesn't pick the greediest constructor
+// (InMemoryRunStore(IEnumerable<Run>)) and inject an empty seed — that would
+// produce a store with zero runs even though RunSeedData.Build() returns four.
+builder.Services.AddSingleton<IRunStore>(_ => new InMemoryRunStore());
 builder.Services.AddSingleton<IRunOrchestrator, StubRunOrchestrator>();
 
 // ---- Observability: Azure Monitor OpenTelemetry (no-op when conn string missing) ----
@@ -47,10 +50,28 @@ if (!string.IsNullOrWhiteSpace(appInsightsConn))
 
 // ---- HTTP pipeline ----
 builder.Services.AddOpenApi();
+
+// CORS: explicit allow-list from config, with a localhost fallback so the
+// Next.js dev server on :3000 can hit a bare `dotnet run` API on :5240
+// without operators having to set anything. Production deployments must
+// supply Cors__AllowedOrigins__0 / __1 / ... explicitly.
+var configuredCorsOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>();
+var allowedCorsOrigins = configuredCorsOrigins is { Length: > 0 }
+    ? configuredCorsOrigins
+    : new[]
+    {
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+        "http://localhost:5173",
+    };
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .AllowAnyHeader()
     .AllowAnyMethod()
-    .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>())));
+    .WithOrigins(allowedCorsOrigins)));
 
 var app = builder.Build();
 
@@ -59,7 +80,15 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
+// Only redirect to HTTPS when an HTTPS URL is actually bound — otherwise the
+// middleware logs "Failed to determine the https port for redirect" and the
+// browser sees a 307 to a port nothing is listening on. This keeps a simple
+// `ASPNETCORE_URLS=http://localhost:5240 dotnet run` workflow functional.
+var boundUrls = builder.Configuration["ASPNETCORE_URLS"] ?? string.Empty;
+if (boundUrls.Contains("https://", StringComparison.OrdinalIgnoreCase))
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors();
 
 // ---- Health endpoints ----

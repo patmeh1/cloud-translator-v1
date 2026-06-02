@@ -78,4 +78,12 @@ public sealed record Run
     public string Bicep { get; init; } = string.Empty;
     public string Terraform { get; init; } = string.Empty;
     public string DiagramSummary { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Mermaid graph source for the target Azure architecture. Optional.
+    /// Empty when the orchestrator hasn't synthesized a diagram (Phase 0.5
+    /// seed data). The frontend offers it as a `.mmd` download and can render
+    /// it client-side.
+    /// </summary>
+    public string DiagramMermaid { get; init; } = string.Empty;
 }

@@ -54,13 +54,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       "API not configured. Set NEXT_PUBLIC_API_BASE_URL at build time.",
     );
   }
+  // Only set Content-Type when we're sending a body — otherwise simple GETs
+  // get upgraded to CORS preflight requests for no reason.
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (init?.body !== undefined && init.body !== null) {
+    headers["Content-Type"] = "application/json";
+  }
   const res = await fetch(`${base}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      ...(init?.headers ?? {}),
-    },
+    headers: { ...headers, ...((init?.headers as Record<string, string>) ?? {}) },
   });
   if (!res.ok) {
     throw new ApiError(res.status, await res.text());
@@ -98,4 +100,21 @@ export function createRun(body: CreateRunRequest): Promise<Run> {
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+
+/** Per-artifact download endpoints (Bicep / Terraform / Mermaid `.mmd`). */
+export type RunArtifactKind = "bicep" | "terraform" | "diagram";
+
+/**
+ * Absolute URL for a downloadable run artifact. Returns null when the API is
+ * not configured; the UI can then fall back to client-side Blob downloads
+ * built from the embedded mock content.
+ */
+export function runDownloadUrl(
+  id: string,
+  kind: RunArtifactKind,
+): string | null {
+  const base = apiBase();
+  if (!base) return null;
+  return `${base}/api/runs/${encodeURIComponent(id)}/${kind}`;
 }

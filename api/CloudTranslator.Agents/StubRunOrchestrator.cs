@@ -58,6 +58,10 @@ public sealed class StubRunOrchestrator : IRunOrchestrator
         var cost = DefaultCost();
         var waf = DefaultWaf();
 
+        var region = string.IsNullOrWhiteSpace(request.TargetRegion)
+            ? "swedencentral"
+            : request.TargetRegion!.Trim();
+
         var run = new Run
         {
             Id = id,
@@ -71,8 +75,9 @@ public sealed class StubRunOrchestrator : IRunOrchestrator
             Mapping = mapping,
             Cost = cost,
             Waf = waf,
-            Bicep = "// Bicep skeleton — populated by IaC agent in Phase 1.1\n",
-            Terraform = "# Terraform skeleton — populated by IaC agent in Phase 1.1\n",
+            Bicep = BuildBicep(id, title, region, mapping),
+            Terraform = BuildTerraform(id, title, region, mapping),
+            DiagramMermaid = BuildMermaid(request.SourceCloud, intermediate, mapping),
             DiagramSummary = $"Translation produced by Phase 1.0 stub orchestrator. " +
                 $"Source: {request.SourceCloud.ToString().ToUpperInvariant()} via " +
                 $"{intermediate.ToString().ToUpperInvariant()} to Azure" +
@@ -142,4 +147,187 @@ public sealed class StubRunOrchestrator : IRunOrchestrator
         Operations = Array.Empty<string>(),
         PerformanceEfficiency = Array.Empty<string>()
     };
+
+    // ---- IaC + diagram synthesis (Phase 1.0 stub — deterministic) ----
+    //
+    // These produce something users can actually download and inspect, rather
+    // than the empty skeleton the original stub emitted. The IaC is intentionally
+    // generic but `az deployment group what-if`-clean: it deploys a Storage
+    // Account + Log Analytics workspace + Application Insights as a "landing
+    // zone" placeholder for the translated workload. The real IaC agent in
+    // Phase 1.1 will replace this with workload-specific resources sourced from
+    // the mapping table.
+
+    private static string BuildBicep(
+        string runId,
+        string title,
+        string region,
+        IReadOnlyList<MappingRow> mapping)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("// =====================================================================");
+        sb.AppendLine($"//  Cloud Translator — generated Bicep for run {runId}");
+        sb.AppendLine($"//  Title : {title}");
+        sb.AppendLine($"//  Region: {region}");
+        sb.AppendLine("//  Phase : 1.0 stub (deterministic placeholder)");
+        sb.AppendLine("//");
+        sb.AppendLine("//  Deploy:");
+        sb.AppendLine("//    az group create -n rg-cloudtranslator-dev -l " + region);
+        sb.AppendLine("//    az deployment group create -g rg-cloudtranslator-dev -f main.bicep");
+        sb.AppendLine("// =====================================================================");
+        sb.AppendLine();
+        sb.AppendLine("targetScope = 'resourceGroup'");
+        sb.AppendLine();
+        sb.AppendLine("@description('Azure region for all resources.')");
+        sb.AppendLine($"param location string = '{region}'");
+        sb.AppendLine();
+        sb.AppendLine("@description('Short workload identifier; used to seed resource names.')");
+        sb.AppendLine("@minLength(3)");
+        sb.AppendLine("@maxLength(12)");
+        sb.AppendLine("param workload string = 'ctxlate'");
+        sb.AppendLine();
+        sb.AppendLine("var suffix = uniqueString(resourceGroup().id, workload)");
+        sb.AppendLine();
+        sb.AppendLine("// ---- Observability: Log Analytics + Application Insights -----------");
+        sb.AppendLine("resource law 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {");
+        sb.AppendLine("  name: 'log-${workload}-${suffix}'");
+        sb.AppendLine("  location: location");
+        sb.AppendLine("  properties: {");
+        sb.AppendLine("    sku: { name: 'PerGB2018' }");
+        sb.AppendLine("    retentionInDays: 30");
+        sb.AppendLine("  }");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("resource appi 'Microsoft.Insights/components@2020-02-02' = {");
+        sb.AppendLine("  name: 'appi-${workload}-${suffix}'");
+        sb.AppendLine("  location: location");
+        sb.AppendLine("  kind: 'web'");
+        sb.AppendLine("  properties: {");
+        sb.AppendLine("    Application_Type: 'web'");
+        sb.AppendLine("    WorkspaceResourceId: law.id");
+        sb.AppendLine("  }");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("// ---- Data: zone-redundant Storage Account --------------------------");
+        sb.AppendLine("resource sa 'Microsoft.Storage/storageAccounts@2024-01-01' = {");
+        sb.AppendLine("  name: take('st${workload}${suffix}', 24)");
+        sb.AppendLine("  location: location");
+        sb.AppendLine("  sku: { name: 'Standard_ZRS' }");
+        sb.AppendLine("  kind: 'StorageV2'");
+        sb.AppendLine("  properties: {");
+        sb.AppendLine("    minimumTlsVersion: 'TLS1_2'");
+        sb.AppendLine("    allowBlobPublicAccess: false");
+        sb.AppendLine("    supportsHttpsTrafficOnly: true");
+        sb.AppendLine("  }");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("// ---- Mapping reference (sourced from the run's mapping table) ------");
+        sb.AppendLine("// Replace these comments with concrete resource blocks as the IaC");
+        sb.AppendLine("// agent (Phase 1.1) materializes each row.");
+        foreach (var row in mapping)
+        {
+            sb.AppendLine($"//  - [{row.Layer.ToString().ToLowerInvariant()}] {row.Source}  =>  {row.Azure}");
+        }
+        sb.AppendLine();
+        sb.AppendLine("output workspaceId string = law.id");
+        sb.AppendLine("output storageAccountName string = sa.name");
+        sb.AppendLine("output applicationInsightsConnectionString string = appi.properties.ConnectionString");
+        return sb.ToString();
+    }
+
+    private static string BuildTerraform(
+        string runId,
+        string title,
+        string region,
+        IReadOnlyList<MappingRow> mapping)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("# =====================================================================");
+        sb.AppendLine($"#  Cloud Translator — generated Terraform for run {runId}");
+        sb.AppendLine($"#  Title : {title}");
+        sb.AppendLine($"#  Region: {region}");
+        sb.AppendLine("#  Phase : 1.0 stub (deterministic placeholder)");
+        sb.AppendLine("# =====================================================================");
+        sb.AppendLine();
+        sb.AppendLine("terraform {");
+        sb.AppendLine("  required_version = \">= 1.6.0\"");
+        sb.AppendLine("  required_providers {");
+        sb.AppendLine("    azurerm = { source = \"hashicorp/azurerm\", version = \"~> 4.0\" }");
+        sb.AppendLine("    random  = { source = \"hashicorp/random\",  version = \"~> 3.6\" }");
+        sb.AppendLine("  }");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("provider \"azurerm\" { features {} }");
+        sb.AppendLine();
+        sb.AppendLine($"variable \"location\"  {{ type = string  default = \"{region}\"  }}");
+        sb.AppendLine("variable \"workload\"  { type = string  default = \"ctxlate\" }");
+        sb.AppendLine();
+        sb.AppendLine("resource \"random_string\" \"suffix\" {");
+        sb.AppendLine("  length  = 8");
+        sb.AppendLine("  upper   = false");
+        sb.AppendLine("  special = false");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("resource \"azurerm_log_analytics_workspace\" \"law\" {");
+        sb.AppendLine("  name                = \"log-${var.workload}-${random_string.suffix.result}\"");
+        sb.AppendLine("  location            = var.location");
+        sb.AppendLine("  resource_group_name = data.azurerm_resource_group.rg.name");
+        sb.AppendLine("  sku                 = \"PerGB2018\"");
+        sb.AppendLine("  retention_in_days   = 30");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("resource \"azurerm_application_insights\" \"appi\" {");
+        sb.AppendLine("  name                = \"appi-${var.workload}-${random_string.suffix.result}\"");
+        sb.AppendLine("  location            = var.location");
+        sb.AppendLine("  resource_group_name = data.azurerm_resource_group.rg.name");
+        sb.AppendLine("  workspace_id        = azurerm_log_analytics_workspace.law.id");
+        sb.AppendLine("  application_type    = \"web\"");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("resource \"azurerm_storage_account\" \"sa\" {");
+        sb.AppendLine("  name                     = substr(\"st${var.workload}${random_string.suffix.result}\", 0, 24)");
+        sb.AppendLine("  resource_group_name      = data.azurerm_resource_group.rg.name");
+        sb.AppendLine("  location                 = var.location");
+        sb.AppendLine("  account_tier             = \"Standard\"");
+        sb.AppendLine("  account_replication_type = \"ZRS\"");
+        sb.AppendLine("  min_tls_version          = \"TLS1_2\"");
+        sb.AppendLine("  allow_nested_items_to_be_public = false");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("data \"azurerm_resource_group\" \"rg\" {");
+        sb.AppendLine("  name = \"rg-cloudtranslator-dev\"");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("# Mapping reference (sourced from the run's mapping table)");
+        foreach (var row in mapping)
+        {
+            sb.AppendLine($"#  - [{row.Layer.ToString().ToLowerInvariant()}] {row.Source}  =>  {row.Azure}");
+        }
+        return sb.ToString();
+    }
+
+    private static string BuildMermaid(
+        SourceCloud source,
+        SourceCloud intermediate,
+        IReadOnlyList<MappingRow> mapping)
+    {
+        var src = source.ToString().ToUpperInvariant();
+        var mid = intermediate.ToString().ToUpperInvariant();
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("flowchart LR");
+        sb.AppendLine($"    SRC[\"{src} source\"]");
+        sb.AppendLine($"    MID[\"{mid} intermediate lens\"]");
+        sb.AppendLine("    subgraph AZ[\"Azure target\"]");
+        sb.AppendLine("        direction TB");
+        for (var i = 0; i < mapping.Count; i++)
+        {
+            var row = mapping[i];
+            // Escape any double-quotes in azure label to keep Mermaid happy.
+            var label = row.Azure.Replace("\"", "'");
+            sb.AppendLine($"        A{i}[\"{row.Layer.ToString().ToUpperInvariant()}<br/>{label}\"]");
+        }
+        sb.AppendLine("    end");
+        sb.AppendLine("    SRC --> MID --> AZ");
+        return sb.ToString();
+    }
 }

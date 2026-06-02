@@ -74,6 +74,8 @@ export interface Run {
   bicep: string;
   terraform: string;
   diagramSummary: string;
+  /** Optional Mermaid source for the target architecture diagram. */
+  diagramMermaid?: string;
 }
 
 // ---- Seed data ----

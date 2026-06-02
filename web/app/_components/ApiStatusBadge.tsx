@@ -40,11 +40,18 @@ export function ApiStatusBadge() {
   useEffect(() => {
     if (!isApiConfigured()) return;
     let alive = true;
-    fetchVersion()
-      .then(() => alive && setStatus("live"))
-      .catch(() => alive && setStatus("down"));
+    const probe = () => {
+      fetchVersion()
+        .then(() => alive && setStatus("live"))
+        .catch(() => alive && setStatus("down"));
+    };
+    probe();
+    // Re-probe every 15s so a transient backend hiccup self-heals without a
+    // page reload. The request is cheap (cached JSON) and gated by `alive`.
+    const handle = window.setInterval(probe, 15_000);
     return () => {
       alive = false;
+      window.clearInterval(handle);
     };
   }, []);
 
