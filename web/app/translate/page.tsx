@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { SAMPLES, getSample } from "../_data/samples";
 
 type Cloud = "aws" | "gcp" | "unknown";
 type Region = "swedencentral" | "westeurope" | "canadacentral" | "centralus";
@@ -20,20 +21,52 @@ export default function TranslatePage() {
   const [prose, setProse] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
+  const [targetRunId, setTargetRunId] = useState<string>(
+    "run_01HXX8N4Q9L7DM",
+  );
+
+  function loadSample(id: string) {
+    const sample = getSample(id);
+    if (!sample) return;
+    setActiveSampleId(sample.id);
+    setCloud(sample.cloud);
+    setRegion(sample.defaultRegion);
+    setProse(sample.prose);
+    setFileName(null);
+    setTargetRunId(sample.exampleRunId);
+  }
+
+  function clearSample() {
+    setActiveSampleId(null);
+    setProse("");
+    setFileName(null);
+    setTargetRunId("run_01HXX8N4Q9L7DM");
+  }
 
   function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     setFileName(f?.name ?? null);
+    if (f) {
+      setActiveSampleId(null);
+    }
+  }
+
+  function onProseChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    setProse(e.target.value);
+    if (activeSampleId) setActiveSampleId(null);
   }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitting(true);
-    // Phase 0.5: simulate a run start by navigating to a known mock run id.
+    // Phase 0.5: simulate a run start by navigating to the matching mock run.
     // Phase 1: POST /api/runs with the multipart form, then navigate to the
     // returned run id.
-    setTimeout(() => router.push("/runs/run_01HXX8N4Q9L7DM"), 600);
+    setTimeout(() => router.push(`/runs/${targetRunId}`), 600);
   }
+
+  const activeSample = activeSampleId ? getSample(activeSampleId) : null;
 
   return (
     <div className="mx-auto w-full max-w-4xl px-6 py-12">
@@ -42,11 +75,63 @@ export default function TranslatePage() {
           Start a translation
         </h1>
         <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-          Upload a diagram, paste IaC, or describe your architecture. The
-          Orchestrator will route it through the other hyperscaler and produce a
-          full Azure translation.
+          Upload a diagram, paste IaC, or describe your architecture — or load
+          one of the prepared samples below to see what good input looks like.
         </p>
       </header>
+
+      {/* Sample picker */}
+      <section className="mb-6 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+            Try a sample
+          </h2>
+          {activeSampleId && (
+            <button
+              type="button"
+              onClick={clearSample}
+              className="text-xs text-zinc-500 underline-offset-2 hover:underline"
+            >
+              Clear sample
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {SAMPLES.map((s) => {
+            const active = activeSampleId === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => loadSample(s.id)}
+                className={`flex flex-col items-start gap-1 rounded-xl border p-4 text-left transition-colors ${
+                  active
+                    ? "border-zinc-900 bg-zinc-50 dark:border-zinc-100 dark:bg-zinc-900"
+                    : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                }`}
+              >
+                <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                  {s.cloud} · {s.format}
+                </span>
+                <span className="text-sm font-medium">{s.title}</span>
+                <span className="line-clamp-2 text-xs text-zinc-500">
+                  {s.prose}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {activeSample && (
+          <details className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <summary className="cursor-pointer font-medium">
+              Show source excerpt ({activeSample.sourcePath})
+            </summary>
+            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap font-mono leading-5 text-zinc-700 dark:text-zinc-300">
+              {activeSample.excerpt}
+            </pre>
+          </details>
+        )}
+      </section>
 
       <form
         onSubmit={onSubmit}
@@ -129,8 +214,8 @@ export default function TranslatePage() {
           </legend>
           <textarea
             value={prose}
-            onChange={(e) => setProse(e.target.value)}
-            rows={6}
+            onChange={onProseChange}
+            rows={8}
             placeholder="Example: A Node.js API on EC2 behind an ALB, talking to RDS Postgres and S3 for image uploads. Auth via Cognito."
             className="block w-full rounded-lg border border-zinc-300 bg-white p-3 text-sm shadow-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-300 dark:focus:ring-zinc-300"
           />
@@ -156,8 +241,8 @@ export default function TranslatePage() {
 
         <div className="flex items-center justify-between border-t border-zinc-200 pt-6 dark:border-zinc-800">
           <p className="text-xs text-zinc-500">
-            Phase 0.5 demo — clicking <em>Start</em> opens a sample running
-            translation. Live agents land in Phase 1.
+            Phase 0.5 demo — clicking <em>Start</em> opens the matching sample
+            run. Live agents land in Phase 1.
           </p>
           <button
             type="submit"

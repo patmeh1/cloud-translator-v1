@@ -1,0 +1,93 @@
+# GKE microservice — Kubernetes YAML sample input for Cloud Translator.
+# A small "checkout" microservice running on GKE Autopilot, with:
+#   - Deployment + HPA for the app pods
+#   - Cloud SQL proxy sidecar for PostgreSQL
+#   - Workload Identity binding for GCS access
+#   - LoadBalancer Service fronted by Google Cloud Load Balancing
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: checkout
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: checkout
+  namespace: checkout
+  annotations:
+    iam.gke.io/gcp-service-account: checkout-runtime@my-prj.iam.gserviceaccount.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: checkout
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: checkout }
+  template:
+    metadata:
+      labels: { app: checkout }
+    spec:
+      serviceAccountName: checkout
+      containers:
+        - name: app
+          image: us-docker.pkg.dev/my-prj/svc/checkout:1.4.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_HOST
+              value: 127.0.0.1
+            - name: DB_NAME
+              value: checkout
+            - name: ARTIFACT_BUCKET
+              value: checkout-artifacts-my-prj
+          resources:
+            requests: { cpu: "200m", memory: "256Mi" }
+            limits:   { cpu: "1",    memory: "1Gi" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 15
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.11.0
+          args:
+            - "--structured-logs"
+            - "--port=5432"
+            - "my-prj:us-central1:checkout"
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout
+  namespace: checkout
+spec:
+  type: LoadBalancer
+  selector: { app: checkout }
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: checkout
+  namespace: checkout
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: checkout
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }

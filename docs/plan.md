@@ -77,6 +77,21 @@ The page also links out to the relevant Microsoft Learn docs for each.
 
 ---
 
+## Sample inputs (Phase 0.5)
+
+Four curated samples live under [samples/](../samples/README.md) so reviewers can exercise the pipeline without authoring an architecture from scratch. They double as Phase 1 regression fixtures and Phase 2 eval seeds.
+
+| Sample | Source cloud | File | Format | Lines up with |
+|---|---|---|---|---|
+| 3-tier web app | AWS | [samples/aws/3-tier-webapp.tf](../samples/aws/3-tier-webapp.tf) | Terraform | `run_01HXYZ7K3M2QA8` |
+| Serverless orders API | AWS | [samples/aws/serverless-api.tf](../samples/aws/serverless-api.tf) | Terraform | `run_01HXX8N4Q9L7DM` |
+| Streaming data pipeline | GCP | [samples/gcp/data-pipeline.tf](../samples/gcp/data-pipeline.tf) | Terraform | `run_01HXY9P3R7K2BC` |
+| GKE checkout microservice | GCP | [samples/gcp/gke-cluster.yaml](../samples/gcp/gke-cluster.yaml) | Kubernetes YAML | `run_01HXV2C7B6F3GH` |
+
+The `/translate` page surfaces a **Try a sample** picker that loads the prose form, default source cloud, and target region for each sample, and the `/runs/[id]` page now renders a **Source artifact** panel showing what was originally submitted. The metadata + prose are duplicated into [web/app/_data/samples.ts](../web/app/_data/samples.ts) so the static export works without any runtime fetch.
+
+---
+
 ## Current status
 
 ✅ **Phase 0 — Foundation** complete. Bicep modules build clean, .NET 10 solution builds 0/0, KB indexer compiles, Next.js shell scaffolded, CI workflows in place, initial commit on `main`.

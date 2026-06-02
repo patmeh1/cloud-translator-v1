@@ -45,6 +45,19 @@ export interface WafFindings {
   performanceEfficiency: string[];
 }
 
+export interface SourceArtifact {
+  /** "terraform" / "kubernetes" / "prose" / "diagram". */
+  kind: "terraform" | "kubernetes" | "prose" | "diagram";
+  /** Display name shown to the user ("3-tier-webapp.tf"). */
+  name: string;
+  /** Optional prose summary that was submitted alongside / instead of a file. */
+  prose?: string;
+  /** Code excerpt to render in a <pre>. */
+  excerpt?: string;
+  /** Repo-relative path to the full sample, if this came from /samples. */
+  sourcePath?: string;
+}
+
 export interface Run {
   id: string;
   title: string;
@@ -54,6 +67,7 @@ export interface Run {
   status: RunStatus;
   createdAt: string; // ISO
   durationSeconds?: number;
+  sourceArtifact: SourceArtifact;
   mapping: MappingRow[];
   cost: CostSummary;
   waf: WafFindings;
@@ -73,6 +87,15 @@ const seedRuns: Run[] = [
     status: "completed",
     createdAt: "2026-05-30T14:22:18Z",
     durationSeconds: 84,
+    sourceArtifact: {
+      kind: "terraform",
+      name: "3-tier-webapp.tf",
+      sourcePath: "samples/aws/3-tier-webapp.tf",
+      prose:
+        "A Node.js API on EC2 behind an ALB, RDS PostgreSQL multi-AZ, three S3 buckets, Lambda thumbnailer triggered off S3 uploads, Cognito user pool, Route 53.",
+      excerpt:
+        "resource \"aws_lb\" \"app\" { load_balancer_type = \"application\" }\nresource \"aws_db_instance\" \"app\" { engine = \"postgres\" instance_class = \"db.r6g.large\" multi_az = true }\nresource \"aws_lambda_function\" \"thumbnail\" { runtime = \"nodejs20.x\" memory_size = 1024 }",
+    },
     mapping: [
       {
         layer: "compute",
@@ -204,6 +227,15 @@ const seedRuns: Run[] = [
     status: "completed",
     createdAt: "2026-05-29T09:11:42Z",
     durationSeconds: 121,
+    sourceArtifact: {
+      kind: "terraform",
+      name: "data-pipeline.tf",
+      sourcePath: "samples/gcp/data-pipeline.tf",
+      prose:
+        "Pub/Sub → Dataflow streaming → BigQuery analytics table partitioned by day; Cloud Run producer + analytics consumer; GCS archive bucket with Nearline lifecycle; WIF for GitHub Actions.",
+      excerpt:
+        "resource \"google_pubsub_topic\" \"events\" { name = \"events\" }\nresource \"google_dataflow_flex_template_job\" \"stream\" { }\nresource \"google_bigquery_table\" \"events\" { time_partitioning { type = \"DAY\" field = \"event_time\" } }\nresource \"google_cloud_run_v2_service\" \"producer\" { }",
+    },
     mapping: [
       {
         layer: "compute",
@@ -319,6 +351,15 @@ const seedRuns: Run[] = [
     intermediateCloud: "gcp",
     status: "running",
     createdAt: "2026-06-02T11:02:09Z",
+    sourceArtifact: {
+      kind: "terraform",
+      name: "serverless-api.tf",
+      sourcePath: "samples/aws/serverless-api.tf",
+      prose:
+        "API Gateway HTTP API → Lambda (Node 20) → DynamoDB single-table; SQS queue + worker Lambda; Cognito for auth; pay-per-request everywhere.",
+      excerpt:
+        "resource \"aws_apigatewayv2_api\" \"main\" { protocol_type = \"HTTP\" }\nresource \"aws_lambda_function\" \"api\" { runtime = \"nodejs20.x\" memory_size = 512 }\nresource \"aws_dynamodb_table\" \"main\" { billing_mode = \"PAY_PER_REQUEST\" }\nresource \"aws_sqs_queue\" \"fulfillment\" { }",
+    },
     mapping: [],
     cost: {
       inputTokens: 5_120,
@@ -350,6 +391,15 @@ const seedRuns: Run[] = [
     status: "failed",
     createdAt: "2026-05-28T16:48:51Z",
     durationSeconds: 19,
+    sourceArtifact: {
+      kind: "kubernetes",
+      name: "gke-cluster.yaml",
+      sourcePath: "samples/gcp/gke-cluster.yaml",
+      prose:
+        "GKE Autopilot Deployment (app + cloud-sql-proxy sidecar) with HPA 3-20 on 60% CPU, fronted by a LoadBalancer Service, using Workload Identity for GCS access.",
+      excerpt:
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata: { name: checkout, namespace: checkout }\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers:\n        - name: app\n        - name: cloud-sql-proxy",
+    },
     mapping: [],
     cost: {
       inputTokens: 1_240,

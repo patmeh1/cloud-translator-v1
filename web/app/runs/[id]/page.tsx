@@ -77,6 +77,42 @@ export default async function RunDetailPage({ params }: PageProps) {
       {/* Two-column main */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-8">
+          {/* Source artifact */}
+          <section>
+            <h2 className="mb-3 text-lg font-semibold tracking-tight">
+              Source artifact
+            </h2>
+            <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+              <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50 px-4 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex items-center gap-2">
+                  <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                    {run.sourceArtifact.kind}
+                  </span>
+                  <span className="font-mono text-zinc-700 dark:text-zinc-300">
+                    {run.sourceArtifact.name}
+                  </span>
+                </div>
+                {run.sourceArtifact.sourcePath && (
+                  <span className="font-mono text-zinc-500">
+                    {run.sourceArtifact.sourcePath}
+                  </span>
+                )}
+              </div>
+              {run.sourceArtifact.prose && (
+                <p className="border-b border-zinc-200 px-4 py-3 text-sm leading-6 text-zinc-700 dark:border-zinc-800 dark:text-zinc-300">
+                  {run.sourceArtifact.prose}
+                </p>
+              )}
+              {run.sourceArtifact.excerpt && (
+                <pre className="overflow-x-auto p-4 text-xs leading-6">
+                  <code className="font-mono">
+                    {run.sourceArtifact.excerpt}
+                  </code>
+                </pre>
+              )}
+            </div>
+          </section>
+
           {/* Diagram summary */}
           <section>
             <h2 className="mb-3 text-lg font-semibold tracking-tight">
