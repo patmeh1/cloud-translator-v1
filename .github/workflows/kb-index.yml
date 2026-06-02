@@ -1,0 +1,60 @@
+name: kb-index
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "schema | full | list"
+        required: true
+        default: "list"
+        type: choice
+        options: [schema, full, list]
+  schedule:
+    # Weekly reindex Mondays 07:00 UTC. Cron is intentionally generous because
+    # ingester sources (Microsoft Learn, vendored snapshots) don't change daily.
+    - cron: "0 7 * * 1"
+
+permissions:
+  id-token: write   # OIDC federated identity for azure/login
+  contents: read
+
+jobs:
+  index:
+    name: KB indexer (${{ github.event.inputs.mode || 'full' }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kb/indexer
+    env:
+      KB_SEARCH__ENDPOINT: ${{ secrets.AZURE_SEARCH_ENDPOINT }}
+      KB_SEARCH__INDEXNAME: cloud-translator-kb
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Azure login (OIDC)
+        if: env.KB_SEARCH__ENDPOINT != ''
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Run indexer
+        if: env.KB_SEARCH__ENDPOINT != ''
+        run: dotnet run --configuration Release --no-build -- ${{ github.event.inputs.mode || 'full' }}
+
+      - name: Dry-run (no Azure credentials)
+        if: env.KB_SEARCH__ENDPOINT == ''
+        run: |
+          echo "AZURE_SEARCH_ENDPOINT secret not set — running list mode for build verification only."
+          dotnet run --configuration Release --no-build -- list || true

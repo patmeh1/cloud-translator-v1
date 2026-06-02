@@ -1,0 +1,73 @@
+# ===== .NET =====
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.opendb
+*.VC.db
+.vs/
+project.lock.json
+project.fragment.lock.json
+artifacts/
+**/Properties/launchSettings.json
+**/appsettings.Development.json
+**/appsettings.local.json
+
+# ===== Node / Next.js =====
+node_modules/
+.next/
+out/
+build/
+dist/
+.npm
+.eslintcache
+.pnpm-store/
+.yarn/
+*.tsbuildinfo
+next-env.d.ts
+
+# ===== Python (for kb scripts) =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ===== Environment / secrets =====
+.env
+.env.*
+!.env.example
+.azure/
+*.local
+
+# ===== OS / editors =====
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/launch.json
+.vscode/settings.json
+
+# ===== Bicep / IaC =====
+*.bicep.json
+infra/main.json
+infra/**/*.bicep.json
+
+# ===== Eval outputs =====
+eval/runs/
+eval/reports/
+
+# ===== KB submodule build artifacts =====
+kb/submodules/**/build/
+kb/submodules/**/.git
+kb/index-cache/
+
+# ===== Logs =====
+*.log
+logs/

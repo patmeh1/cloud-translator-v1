@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="CloudTranslator.Agents/CloudTranslator.Agents.csproj" />
+  <Project Path="CloudTranslator.Api/CloudTranslator.Api.csproj" />
+  <Project Path="CloudTranslator.Cost/CloudTranslator.Cost.csproj" />
+  <Project Path="CloudTranslator.Diagrams/CloudTranslator.Diagrams.csproj" />
+  <Project Path="CloudTranslator.Domain/CloudTranslator.Domain.csproj" />
+  <Project Path="CloudTranslator.Iac/CloudTranslator.Iac.csproj" />
+  <Project Path="CloudTranslator.Knowledge/CloudTranslator.Knowledge.csproj" />
+  <Project Path="CloudTranslator.Memory/CloudTranslator.Memory.csproj" />
+  <Project Path="CloudTranslator.Tests/CloudTranslator.Tests.csproj" />
+</Solution>

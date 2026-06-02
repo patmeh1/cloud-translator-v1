@@ -1,0 +1,19 @@
+# azd schema: https://aka.ms/azd-schema
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+name: azure-cloud-translator
+metadata:
+  template: azure-cloud-translator@0.1.0
+services:
+  api:
+    project: ./api/CloudTranslator.Api
+    language: dotnet
+    host: appservice
+  web:
+    project: ./web
+    language: js
+    host: staticwebapp
+    dist: out
+hooks:
+  preprovision:
+    shell: sh
+    run: echo "azd preprovision — ensure you are logged in (azd auth login) and az bicep is installed."

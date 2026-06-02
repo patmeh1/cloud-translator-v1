@@ -1,0 +1,37 @@
+name: bicep-validate
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/bicep-validate.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: az bicep build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Bicep CLI
+        run: |
+          curl -Lo bicep https://github.com/Azure/bicep/releases/latest/download/bicep-linux-x64
+          chmod +x bicep && sudo mv bicep /usr/local/bin/bicep
+          bicep --version
+
+      - name: bicep build (main + every module)
+        run: |
+          set -euo pipefail
+          bicep build infra/main.bicep --outdir /tmp/bicep-out
+          for f in infra/modules/*.bicep; do
+            echo "::group::$f"
+            bicep build "$f" --outdir /tmp/bicep-out
+            echo "::endgroup::"
+          done

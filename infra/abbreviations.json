@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/abbreviations.json",
+  "appServicePlan": "asp",
+  "appService": "app",
+  "applicationInsights": "appi",
+  "cognitiveServices": "cogs",
+  "cosmosDbAccount": "cosmos",
+  "keyVault": "kv",
+  "logAnalyticsWorkspace": "log",
+  "resourceGroup": "rg",
+  "searchService": "srch",
+  "staticWebApp": "stapp",
+  "storageAccount": "st"
+}

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+    <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.5.0" />
+    <PackageReference Include="Azure.Security.KeyVault.Secrets" Version="4.11.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.AzureAppConfiguration" Version="8.6.0-preview" />
+    <PackageReference Include="Microsoft.Identity.Web" Version="4.10.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CloudTranslator.Agents\CloudTranslator.Agents.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Domain\CloudTranslator.Domain.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Knowledge\CloudTranslator.Knowledge.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Memory\CloudTranslator.Memory.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Diagrams\CloudTranslator.Diagrams.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Iac\CloudTranslator.Iac.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Cost\CloudTranslator.Cost.csproj" />
+  </ItemGroup>
+
+</Project>

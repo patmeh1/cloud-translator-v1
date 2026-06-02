@@ -1,0 +1,31 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\CloudTranslator.Domain\CloudTranslator.Domain.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Knowledge\CloudTranslator.Knowledge.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Memory\CloudTranslator.Memory.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Diagrams\CloudTranslator.Diagrams.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Iac\CloudTranslator.Iac.csproj" />
+    <ProjectReference Include="..\CloudTranslator.Cost\CloudTranslator.Cost.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.AI.Agents.Persistent" Version="1.2.0-beta.10" />
+    <PackageReference Include="Azure.AI.Inference" Version="1.0.0-beta.5" />
+    <PackageReference Include="Azure.AI.OpenAI" Version="2.9.0-beta.1" />
+    <PackageReference Include="Azure.AI.Projects" Version="2.1.0-beta.3" />
+    <PackageReference Include="Microsoft.Agents.AI" Version="1.8.0" />
+    <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.8.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Prompts\**\*.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

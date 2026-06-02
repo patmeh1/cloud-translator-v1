@@ -1,0 +1,39 @@
+name: eval
+
+# Phase 0 stub. Wires up the AI agent evaluation harness in Phase 1
+# (Microsoft.Extensions.AI.Evaluations + custom evaluators per agent).
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Nightly at 03:00 UTC
+    - cron: "0 3 * * *"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  eval:
+    name: agent evals (placeholder)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore + build
+        working-directory: api
+        run: |
+          dotnet restore CloudTranslator.slnx
+          dotnet build CloudTranslator.slnx --configuration Release --no-restore
+
+      - name: Run evaluation suite (placeholder)
+        run: |
+          echo "Phase 1 will:"
+          echo "  - run xUnit-hosted evaluation projects under api/CloudTranslator.Tests/Evals/"
+          echo "  - emit per-agent quality + safety metrics"
+          echo "  - publish a markdown summary back to the PR / workflow run"
+          echo "Skipping for now."
