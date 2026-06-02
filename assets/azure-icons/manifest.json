@@ -1,0 +1,247 @@
+{
+  "$schema": "./manifest.schema.json",
+  "version": "V22",
+  "source": "https://learn.microsoft.com/en-us/azure/architecture/icons/",
+  "downloadUrl": "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V22.zip",
+  "iconRoot": "Azure_Public_Service_Icons/Icons",
+  "note": "Maps the Azure service tokens the orchestrator emits in mapping rows to canonical SVG filenames. Tokens are matched case-insensitive against each mapping row's `Azure` column, split on '·'. The VisioMcpAgent uses this to attach an `iconRelativePath` to every node in the Visio MCP spec.",
+  "tokens": {
+    "App Service": {
+      "displayName": "Azure App Service",
+      "category": "web",
+      "iconRelativePath": "web/10035-icon-service-App-Services.svg"
+    },
+    "App Services": {
+      "displayName": "Azure App Service",
+      "category": "web",
+      "iconRelativePath": "web/10035-icon-service-App-Services.svg"
+    },
+    "Container Apps": {
+      "displayName": "Azure Container Apps",
+      "category": "containers",
+      "iconRelativePath": "other/02989-icon-service-Container-Apps-Environments.svg"
+    },
+    "Functions": {
+      "displayName": "Azure Functions",
+      "category": "compute",
+      "iconRelativePath": "compute/10029-icon-service-Function-Apps.svg"
+    },
+    "Function Apps": {
+      "displayName": "Azure Functions",
+      "category": "compute",
+      "iconRelativePath": "compute/10029-icon-service-Function-Apps.svg"
+    },
+    "VMs": {
+      "displayName": "Azure Virtual Machines",
+      "category": "compute",
+      "iconRelativePath": "compute/10021-icon-service-Virtual-Machine.svg"
+    },
+    "Virtual Machines": {
+      "displayName": "Azure Virtual Machines",
+      "category": "compute",
+      "iconRelativePath": "compute/10021-icon-service-Virtual-Machine.svg"
+    },
+    "AKS": {
+      "displayName": "Azure Kubernetes Service",
+      "category": "containers",
+      "iconRelativePath": "compute/10023-icon-service-Kubernetes-Services.svg"
+    },
+    "Azure DB for PostgreSQL": {
+      "displayName": "Azure Database for PostgreSQL",
+      "category": "databases",
+      "iconRelativePath": "databases/10131-icon-service-Azure-Database-PostgreSQL-Server.svg"
+    },
+    "Cosmos DB": {
+      "displayName": "Azure Cosmos DB",
+      "category": "databases",
+      "iconRelativePath": "databases/10121-icon-service-Azure-Cosmos-DB.svg"
+    },
+    "Blob Storage": {
+      "displayName": "Azure Blob Storage",
+      "category": "storage",
+      "iconRelativePath": "storage/10086-icon-service-Storage-Accounts.svg"
+    },
+    "Storage Account": {
+      "displayName": "Azure Storage Account",
+      "category": "storage",
+      "iconRelativePath": "storage/10086-icon-service-Storage-Accounts.svg"
+    },
+    "Front Door": {
+      "displayName": "Azure Front Door",
+      "category": "networking",
+      "iconRelativePath": "networking/10073-icon-service-Front-Door-and-CDN-Profiles.svg"
+    },
+    "Azure DNS": {
+      "displayName": "Azure DNS",
+      "category": "networking",
+      "iconRelativePath": "networking/10064-icon-service-DNS-Zones.svg"
+    },
+    "VNet": {
+      "displayName": "Azure Virtual Network",
+      "category": "networking",
+      "iconRelativePath": "networking/10061-icon-service-Virtual-Networks.svg"
+    },
+    "Entra ID": {
+      "displayName": "Microsoft Entra ID",
+      "category": "identity",
+      "iconRelativePath": "identity/10340-icon-service-Entra-Identity-Roles-and-Administrators.svg",
+      "note": "The icon pack does not ship a generic 'Entra ID' tile (Microsoft splits identity into specific function icons). This entry uses the closest stand-in tile from the identity category."
+    },
+    "Managed Identities": {
+      "displayName": "Azure Managed Identities",
+      "category": "identity",
+      "iconRelativePath": "identity/10227-icon-service-Managed-Identities.svg"
+    },
+    "Log Analytics": {
+      "displayName": "Log Analytics workspace",
+      "category": "monitor",
+      "iconRelativePath": "monitor/00009-icon-service-Log-Analytics-Workspaces.svg"
+    },
+    "Application Insights": {
+      "displayName": "Application Insights",
+      "category": "monitor",
+      "iconRelativePath": "monitor/00012-icon-service-Application-Insights.svg"
+    },
+    "Key Vault": {
+      "displayName": "Azure Key Vault",
+      "category": "security",
+      "iconRelativePath": "security/10245-icon-service-Key-Vaults.svg"
+    },
+    "Application Gateway": {
+      "displayName": "Azure Application Gateway",
+      "category": "networking",
+      "iconRelativePath": "networking/10076-icon-service-Application-Gateways.svg"
+    },
+    "Service Bus": {
+      "displayName": "Azure Service Bus",
+      "category": "integration",
+      "iconRelativePath": "integration/10836-icon-service-Azure-Service-Bus.svg"
+    },
+    "Event Grid": {
+      "displayName": "Azure Event Grid",
+      "category": "integration",
+      "iconRelativePath": "integration/10215-icon-service-Event-Grid-Domains.svg"
+    },
+    "Azure OpenAI": {
+      "displayName": "Azure OpenAI",
+      "category": "ai + machine learning",
+      "iconRelativePath": "ai + machine learning/03438-icon-service-Azure-OpenAI.svg"
+    },
+    "Managed Redis": {
+      "displayName": "Azure Managed Redis",
+      "category": "databases",
+      "iconRelativePath": "new icons/03675-icon-service-Azure-Managed-Redis.svg"
+    },
+    "Static Web Apps": {
+      "displayName": "Azure Static Web Apps",
+      "category": "web",
+      "iconRelativePath": "web/01007-icon-service-Static-Apps.svg"
+    },
+    "Container Registry": {
+      "displayName": "Azure Container Registry",
+      "category": "containers",
+      "iconRelativePath": "containers/10105-icon-service-Container-Registries.svg"
+    },
+    "API Management": {
+      "displayName": "Azure API Management",
+      "category": "integration",
+      "iconRelativePath": "integration/10042-icon-service-API-Management-Services.svg"
+    },
+    "SignalR": {
+      "displayName": "Azure SignalR Service",
+      "category": "web",
+      "iconRelativePath": "web/10052-icon-service-SignalR.svg"
+    },
+    "Event Hubs": {
+      "displayName": "Azure Event Hubs",
+      "category": "analytics",
+      "iconRelativePath": "analytics/00039-icon-service-Event-Hubs.svg"
+    },
+    "Logic Apps": {
+      "displayName": "Azure Logic Apps",
+      "category": "integration",
+      "iconRelativePath": "integration/02631-icon-service-Logic-Apps.svg"
+    },
+    "Azure Web Application Firewall": {
+      "displayName": "Azure Web Application Firewall",
+      "category": "networking",
+      "iconRelativePath": "networking/10362-icon-service-Web-Application-Firewall-Policies(WAF).svg"
+    },
+    "Azure DDoS Protection": {
+      "displayName": "Azure DDoS Protection",
+      "category": "networking",
+      "iconRelativePath": "networking/10072-icon-service-DDoS-Protection-Plans.svg"
+    },
+    "Load Balancer": {
+      "displayName": "Azure Load Balancer",
+      "category": "networking",
+      "iconRelativePath": "networking/10062-icon-service-Load-Balancers.svg"
+    },
+    "NSGs": {
+      "displayName": "Network Security Groups",
+      "category": "networking",
+      "iconRelativePath": "networking/10067-icon-service-Network-Security-Groups.svg"
+    },
+    "Microsoft Entra External ID": {
+      "displayName": "Microsoft Entra External ID",
+      "category": "identity",
+      "iconRelativePath": "identity/03338-icon-service-External-Identities.svg"
+    },
+    "Azure SQL": {
+      "displayName": "Azure SQL Database",
+      "category": "databases",
+      "iconRelativePath": "databases/10130-icon-service-SQL-Database.svg"
+    },
+    "Synapse SQL": {
+      "displayName": "Azure Synapse SQL",
+      "category": "analytics",
+      "iconRelativePath": "analytics/00606-icon-service-Azure-Synapse-Analytics.svg"
+    },
+    "Azure AI Search": {
+      "displayName": "Azure AI Search",
+      "category": "web",
+      "iconRelativePath": "web/10044-icon-service-Cognitive-Search.svg"
+    },
+    "Azure AI Vision": {
+      "displayName": "Azure AI Vision",
+      "category": "ai + machine learning",
+      "iconRelativePath": "ai + machine learning/00792-icon-service-Computer-Vision.svg"
+    },
+    "Azure AI Language": {
+      "displayName": "Azure AI Language",
+      "category": "ai + machine learning",
+      "iconRelativePath": "ai + machine learning/02876-icon-service-Language.svg"
+    },
+    "Azure AI Speech": {
+      "displayName": "Azure AI Speech",
+      "category": "ai + machine learning",
+      "iconRelativePath": "ai + machine learning/00797-icon-service-Speech-Services.svg"
+    },
+    "Azure Machine Learning": {
+      "displayName": "Azure Machine Learning",
+      "category": "ai + machine learning",
+      "iconRelativePath": "ai + machine learning/10166-icon-service-Machine-Learning.svg"
+    },
+    "Azure Policy": {
+      "displayName": "Azure Policy",
+      "category": "management + governance",
+      "iconRelativePath": "management + governance/10316-icon-service-Policy.svg"
+    },
+    "Defender for Cloud": {
+      "displayName": "Microsoft Defender for Cloud",
+      "category": "security",
+      "iconRelativePath": "security/10241-icon-service-Microsoft-Defender-for-Cloud.svg"
+    },
+    "Azure DevOps": {
+      "displayName": "Azure DevOps",
+      "category": "devops",
+      "iconRelativePath": "devops/10261-icon-service-Azure-DevOps.svg"
+    }
+  },
+  "fallback": {
+    "displayName": "Azure resource",
+    "category": "general",
+    "iconRelativePath": "general/10001-icon-service-All-Resources.svg",
+    "note": "Used when a mapping cell contains an Azure service token not yet curated above."
+  }
+}

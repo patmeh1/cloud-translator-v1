@@ -38,12 +38,29 @@ export interface CreateRunRequest {
   sourceArtifact?: SourceArtifact;
   targetRegion?: string;
   title?: string;
+  businessUseCase?: string;
+  businessGoal?: string;
+}
+
+/** 409 Conflict payload returned when the API detects an identical recent run. */
+export interface DuplicateRunInfo {
+  duplicateOfRunId: string;
+  duplicateOfTitle: string;
+  duplicateCreatedAt: string;
 }
 
 class ApiError extends Error {
   constructor(public status: number, public body: string) {
     super(`API ${status}: ${body}`);
     this.name = "ApiError";
+  }
+}
+
+/** Thrown by createRun when the server detects a duplicate within the dedup window. */
+export class DuplicateRunError extends Error {
+  constructor(public info: DuplicateRunInfo) {
+    super(`Duplicate of run ${info.duplicateOfRunId}`);
+    this.name = "DuplicateRunError";
   }
 }
 
@@ -94,16 +111,41 @@ export async function fetchRun(id: string): Promise<Run | null> {
   }
 }
 
-/** POST /api/runs */
-export function createRun(body: CreateRunRequest): Promise<Run> {
-  return request<Run>("/api/runs", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+/** POST /api/runs. Pass `force: true` to bypass the server's duplicate guard. */
+export async function createRun(
+  body: CreateRunRequest,
+  options: { force?: boolean } = {},
+): Promise<Run> {
+  const path = options.force ? "/api/runs?force=true" : "/api/runs";
+  try {
+    return await request<Run>(path, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) {
+      try {
+        const parsed = JSON.parse(err.body) as Partial<DuplicateRunInfo> & {
+          error?: string;
+        };
+        if (parsed.duplicateOfRunId) {
+          throw new DuplicateRunError({
+            duplicateOfRunId: parsed.duplicateOfRunId,
+            duplicateOfTitle: parsed.duplicateOfTitle ?? "(untitled)",
+            duplicateCreatedAt: parsed.duplicateCreatedAt ?? new Date().toISOString(),
+          });
+        }
+      } catch (parseErr) {
+        if (parseErr instanceof DuplicateRunError) throw parseErr;
+        // fall through to rethrow original
+      }
+    }
+    throw err;
+  }
 }
 
-/** Per-artifact download endpoints (Bicep / Terraform / Mermaid `.mmd`). */
-export type RunArtifactKind = "bicep" | "terraform" | "diagram";
+/** Per-artifact download endpoints (Bicep / Terraform / Mermaid `.mmd` / Visio MCP `.visio.json`). */
+export type RunArtifactKind = "bicep" | "terraform" | "diagram" | "visio-spec";
 
 /**
  * Absolute URL for a downloadable run artifact. Returns null when the API is

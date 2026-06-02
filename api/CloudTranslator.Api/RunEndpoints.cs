@@ -58,15 +58,55 @@ public static class RunEndpoints
             return Results.File(bytes, "text/plain; charset=utf-8", $"{id}.mmd");
         }).WithName("DownloadRunDiagram");
 
+        // VisioMcpAgent output — the Mermaid graph rebound to the official
+        // Azure icon pack, packaged as a Visio MCP server-ready JSON spec.
+        // Consumed by the DeveshPrasad.visio-mcp-server VS Code extension.
+        group.MapGet("/{id}/visio-spec", async (string id, IRunStore store, CancellationToken ct) =>
+        {
+            var run = await store.GetAsync(id, ct);
+            if (run is null) return Results.NotFound();
+            if (run.VisioSpec is null)
+            {
+                return Results.NotFound(new { error = "No Visio MCP spec available for this run." });
+            }
+            var json = System.Text.Json.JsonSerializer.Serialize(run.VisioSpec, RunJsonOptions.CreateDefault());
+            var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+            return Results.File(bytes, "application/json", $"{id}.visio.json");
+        }).WithName("DownloadRunVisioSpec");
+
         group.MapPost("", async (
             RunRequest request,
             IRunOrchestrator orchestrator,
             IRunStore store,
+            bool? force,
             CancellationToken ct) =>
         {
             if (request is null)
             {
                 return Results.BadRequest(new { error = "Request body is required." });
+            }
+
+            // Duplicate detection — short-circuit if an identical request
+            // produced a run within the last hour, unless the caller passed
+            // ?force=true to confirm they really want a new copy.
+            if (force != true)
+            {
+                var hash = StubRunOrchestrator.ComputeInputHash(request);
+                var existing = await store.ListAsync(ct);
+                var cutoff = DateTimeOffset.UtcNow.AddHours(-1);
+                var match = existing.FirstOrDefault(r =>
+                    r.InputHash == hash && r.CreatedAt >= cutoff);
+                if (match is not null)
+                {
+                    return Results.Conflict(new
+                    {
+                        error = "A run with identical inputs was created within the last hour.",
+                        duplicateOfRunId = match.Id,
+                        duplicateOfTitle = match.Title,
+                        duplicateCreatedAt = match.CreatedAt,
+                        hint = "POST again with ?force=true to create a new run anyway.",
+                    });
+                }
             }
 
             try

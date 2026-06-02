@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": {
+      "value": "${AZURE_ENV_NAME}"
+    },
+    "location": {
+      "value": "${AZURE_LOCATION}"
+    },
+    "principalId": {
+      "value": "${AZURE_PRINCIPAL_ID}"
+    },
+    "staticWebAppLocation": {
+      "value": "${AZURE_SWA_LOCATION=westeurope}"
+    },
+    "appServicePlanSku": {
+      "value": "${APP_SERVICE_PLAN_SKU=B1}"
+    },
+    "apiLinuxFxVersion": {
+      "value": "${API_LINUX_FX_VERSION=DOTNETCORE|10.0}"
+    }
+  }
+}

@@ -3,6 +3,14 @@
 name: azure-cloud-translator
 metadata:
   template: azure-cloud-translator@0.1.0
+
+# Slim hackathon-demo topology: App Service (.NET 10) + Static Web App + LAW + AI.
+# The full Foundry/Search/Cosmos/KV/Storage stack lives in infra/main.bicep.
+infra:
+  provider: bicep
+  path: infra
+  module: main.slim
+
 services:
   api:
     project: ./api/CloudTranslator.Api
@@ -13,7 +21,34 @@ services:
     language: js
     host: staticwebapp
     dist: out
+    hooks:
+      # Static export needs the API base URL baked in at build time because
+      # `output: "export"` produces a fully pre-rendered SPA. We pull the URL
+      # from the azd environment (populated by Bicep outputs after provision)
+      # and rerun next build with NEXT_EXPORT=1 so the `out/` directory is
+      # regenerated for SWA upload.
+      prepackage:
+        shell: sh
+        run: |
+          set -euo pipefail
+          if [ -z "${API_BASE_URL:-}" ]; then
+            echo "API_BASE_URL not set in azd environment — run 'azd provision' first." >&2
+            exit 1
+          fi
+          API_HOST="${API_BASE_URL#https://}"
+          API_HOST="${API_HOST#http://}"
+          API_HOST="${API_HOST%/}"
+          echo "Building web with NEXT_PUBLIC_API_BASE_URL=${API_BASE_URL}"
+          NEXT_PUBLIC_API_BASE_URL="${API_BASE_URL}" NEXT_EXPORT=1 npm run build
+          # Inject the real App Service hostname into staticwebapp.config.json
+          # so the /api/* proxy route works (also keeps the file usable for
+          # same-origin fetches if the front-end ever switches to that mode).
+          sed "s|APP_SERVICE_DEFAULT_DOMAIN|${API_HOST}|g" staticwebapp.config.json > out/staticwebapp.config.json
+          echo "Wrote out/staticwebapp.config.json with API host ${API_HOST}"
+
 hooks:
   preprovision:
     shell: sh
-    run: echo "azd preprovision — ensure you are logged in (azd auth login) and az bicep is installed."
+    run: |
+      echo "azd preprovision — using slim topology (App Service + SWA + monitoring)."
+      echo "Subscription: $(az account show --query name -o tsv 2>/dev/null || echo unknown)"

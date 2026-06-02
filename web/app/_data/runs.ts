@@ -30,7 +30,7 @@ export interface CostSummary {
 }
 
 export interface MappingRow {
-  layer: "compute" | "data" | "networking" | "identity" | "observability";
+  layer: "compute" | "data" | "networking" | "identity" | "observability" | "integration";
   source: string;
   intermediate: string;
   azure: string;
@@ -43,6 +43,129 @@ export interface WafFindings {
   cost: string[];
   operations: string[];
   performanceEfficiency: string[];
+}
+
+export type SalesCategory =
+  | "value"
+  | "performance"
+  | "security"
+  | "ai"
+  | "hybrid"
+  | "ecosystem";
+
+export interface SalesPoint {
+  title: string;
+  detail: string;
+  /** Headline metric chip shown next to the title (e.g. "Up to 85% off"). */
+  metric?: string;
+  category: SalesCategory;
+}
+
+export interface AzureSalesPitch {
+  headline: string;
+  summary: string;
+  keyPoints: SalesPoint[];
+  /** Short "only on Azure" differentiator bullets. */
+  differentiators: string[];
+}
+
+export type ConfidenceBand = "low" | "medium" | "high" | "veryHigh";
+export type ConfidenceFactorImpact = "positive" | "neutral" | "risk";
+
+export interface ConfidenceFactor {
+  label: string;
+  /** 0..30 contribution weight. */
+  weight: number;
+  impact: ConfidenceFactorImpact;
+  notes?: string;
+}
+
+export interface MigrationConfidence {
+  /** 0..100. Higher = more evidence this lands cleanly on Azure. */
+  score: number;
+  band: ConfidenceBand;
+  rationale: string;
+  factors: ConfidenceFactor[];
+}
+
+export type LearnResourceKind =
+  | "doc"
+  | "learningPath"
+  | "reference"
+  | "architectureCenter"
+  | "tool"
+  | "sample";
+
+export interface LearnResource {
+  title: string;
+  url: string;
+  kind: LearnResourceKind;
+  description?: string;
+  tags: string[];
+}
+
+export type AgentActivityStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "skipped"
+  | "failed";
+
+export type AgentMessageKind =
+  | "request"
+  | "response"
+  | "handoff"
+  | "broadcast"
+  | "question"
+  | "answer"
+  | "critique";
+
+export type ProposedAgentStatus = "proposed" | "planned" | "inProgress";
+
+export interface AgentActivity {
+  agent: string;
+  role: string;
+  status: AgentActivityStatus;
+  currentStep: string;
+  startedAt?: string;
+  completedAt?: string;
+  durationMs?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd?: number;
+  output?: string;
+  inputs: string[];
+  outputs: string[];
+}
+
+export interface AgentMessage {
+  sequence: number;
+  at: string;
+  from: string;
+  to: string;
+  kind: AgentMessageKind;
+  topic: string;
+  summary: string;
+  refId?: string;
+}
+
+export interface AgentTopology {
+  startedAt: string;
+  completedAt: string;
+  totalDurationMs: number;
+  activities: AgentActivity[];
+  messages: AgentMessage[];
+}
+
+export interface ProposedAgent {
+  name: string;
+  role: string;
+  why: string;
+  status: ProposedAgentStatus;
+  priority: number;
+  inputs: string[];
+  outputs: string[];
+  dependsOn: string[];
 }
 
 export interface SourceArtifact {
@@ -76,6 +199,68 @@ export interface Run {
   diagramSummary: string;
   /** Optional Mermaid source for the target architecture diagram. */
   diagramMermaid?: string;
+  /** Azure sales pitch customized to the source cloud. Phase 1.0+ runs only. */
+  sales?: AzureSalesPitch;
+  /** Quantified migration confidence (0..100) with factor breakdown. */
+  confidence?: MigrationConfidence;
+  /** Curated Microsoft Learn pointers customized to the source + mapping. */
+  learnResources?: LearnResource[];
+  /** Per-agent activity + agent-to-agent message log for this run. */
+  agentTopology?: AgentTopology;
+  /** Roadmap of focused specialist agents we could add next. */
+  proposedAgents?: ProposedAgent[];
+  /** Optional business use case the workload supports. */
+  businessUseCase?: string;
+  /** Optional business goal driving the migration. */
+  businessGoal?: string;
+  /** SHA-256 fingerprint of the inputs (server-computed). */
+  inputHash?: string;
+  /** Visio MCP-ready spec emitted by the VisioMcpAgent. */
+  visioSpec?: VisioSpec;
+}
+
+// ---- Visio MCP spec ----
+
+/** Single shape in the Visio MCP spec — one Azure-service token from a mapping row. */
+export interface VisioSpecNode {
+  id: string;
+  layer: string;
+  label: string;
+  azureService?: string;
+  displayName?: string;
+  iconCategory?: string;
+  /** Path under iconPack.localRoot. May be null when the manifest had no match. */
+  iconRelativePath?: string;
+  iconResolved: boolean;
+}
+
+/** Directed edge in the Visio MCP spec — mirrors a Mermaid arrow. */
+export interface VisioSpecEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+/** Pointer to the icon pack referenced by node icon paths. */
+export interface VisioSpecIconPack {
+  source: string;
+  version: string;
+  downloadUrl: string;
+  /** Repo-relative root under which iconRelativePath entries resolve. */
+  localRoot: string;
+}
+
+/** Hand-off contract for the Visio MCP server VS Code extension. */
+export interface VisioSpec {
+  runId: string;
+  title: string;
+  generatedAt: string;
+  mermaidSource: string;
+  iconPack: VisioSpecIconPack;
+  nodes: VisioSpecNode[];
+  edges: VisioSpecEdge[];
+  instructions: string;
+  mcpServerMarketplaceUrl: string;
 }
 
 // ---- Seed data ----

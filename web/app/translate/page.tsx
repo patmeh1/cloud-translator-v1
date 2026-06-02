@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SAMPLES, getSample } from "../_data/samples";
-import { createRun, isApiConfigured } from "../_lib/api";
+import { createRun, DuplicateRunError, isApiConfigured } from "../_lib/api";
 import type { SourceArtifact, SourceCloud } from "../_data/runs";
 
 type Cloud = "aws" | "gcp" | "unknown";
@@ -41,12 +41,21 @@ export default function TranslatePage() {
   const [region, setRegion] = useState<Region>("swedencentral");
   const [prose, setProse] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
+  const [businessUseCase, setBusinessUseCase] = useState("");
+  const [businessGoal, setBusinessGoal] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
   const [targetRunId, setTargetRunId] = useState<string>(
     "run_01HXX8N4Q9L7DM",
   );
+  // Set when the API returns 409 — gives the user a choice to open the
+  // existing run or POST again with ?force=true.
+  const [duplicate, setDuplicate] = useState<{
+    id: string;
+    title: string;
+    createdAt: string;
+  } | null>(null);
   const apiOn = isApiConfigured();
 
   function loadSample(id: string) {
@@ -58,6 +67,7 @@ export default function TranslatePage() {
     setProse(sample.prose);
     setFileName(null);
     setTargetRunId(sample.exampleRunId);
+    setDuplicate(null);
   }
 
   function clearSample() {
@@ -65,6 +75,7 @@ export default function TranslatePage() {
     setProse("");
     setFileName(null);
     setTargetRunId("run_01HXX8N4Q9L7DM");
+    setDuplicate(null);
   }
 
   function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -73,15 +84,16 @@ export default function TranslatePage() {
     if (f) {
       setActiveSampleId(null);
     }
+    setDuplicate(null);
   }
 
   function onProseChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setProse(e.target.value);
     if (activeSampleId) setActiveSampleId(null);
+    if (duplicate) setDuplicate(null);
   }
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function submitRun(force: boolean) {
     setSubmitting(true);
     setSubmitError(null);
 
@@ -91,9 +103,6 @@ export default function TranslatePage() {
       return;
     }
 
-    // Live path: POST a real RunRequest. Note: image bytes are NOT uploaded
-    // yet — Phase 1.0 just records the filename + kind so the orchestrator
-    // can synthesize a placeholder. Real multipart vision input lands in 1.1.
     try {
       // "unknown" → default to AWS for now (the Intake agent will infer
       // properly in 1.1). The form requires a value to keep API schema sane.
@@ -105,17 +114,36 @@ export default function TranslatePage() {
             prose: prose.trim() || undefined,
           }
         : undefined;
-      const run = await createRun({
-        sourceCloud,
-        prose: prose.trim() || undefined,
-        sourceArtifact: artifact,
-        targetRegion: region,
-      });
+      const run = await createRun(
+        {
+          sourceCloud,
+          prose: prose.trim() || undefined,
+          sourceArtifact: artifact,
+          targetRegion: region,
+          businessUseCase: businessUseCase.trim() || undefined,
+          businessGoal: businessGoal.trim() || undefined,
+        },
+        { force },
+      );
       router.push(`/runs/${run.id}`);
     } catch (err) {
+      if (err instanceof DuplicateRunError) {
+        setDuplicate({
+          id: err.info.duplicateOfRunId,
+          title: err.info.duplicateOfTitle,
+          createdAt: err.info.duplicateCreatedAt,
+        });
+        setSubmitting(false);
+        return;
+      }
       setSubmitError(err instanceof Error ? err.message : String(err));
       setSubmitting(false);
     }
+  }
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    void submitRun(false);
   }
 
   const activeSample = activeSampleId ? getSample(activeSampleId) : null;
@@ -291,11 +319,88 @@ export default function TranslatePage() {
           </select>
         </fieldset>
 
+        {/* Business context (optional) */}
+        <fieldset className="rounded-xl border border-dashed border-zinc-300 p-4 dark:border-zinc-700">
+          <legend className="px-2 text-sm font-semibold">
+            Business context{" "}
+            <span className="font-normal text-zinc-500">(optional)</span>
+          </legend>
+          <p className="mb-4 text-xs text-zinc-500">
+            Sharing the &ldquo;why&rdquo; lets the Sales and Architecture agents
+            tailor the executive summary, prioritise the right WAF pillars, and
+            propose Azure services that line up with the outcome you actually
+            care about.
+          </p>
+          <div className="grid grid-cols-1 gap-4">
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                Business use case
+              </span>
+              <input
+                type="text"
+                value={businessUseCase}
+                onChange={(e) => {
+                  setBusinessUseCase(e.target.value);
+                  if (duplicate) setDuplicate(null);
+                }}
+                placeholder="e.g. Customer-facing e-commerce checkout"
+                className="block w-full rounded-lg border border-zinc-300 bg-white p-2.5 text-sm shadow-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-300 dark:focus:ring-zinc-300"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                Business goal
+              </span>
+              <textarea
+                value={businessGoal}
+                onChange={(e) => {
+                  setBusinessGoal(e.target.value);
+                  if (duplicate) setDuplicate(null);
+                }}
+                rows={3}
+                placeholder="e.g. Reduce hosting cost by 20% within 6 months while improving DR posture."
+                className="block w-full rounded-lg border border-zinc-300 bg-white p-2.5 text-sm shadow-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-300 dark:focus:ring-zinc-300"
+              />
+            </label>
+          </div>
+        </fieldset>
+
         <div className="flex flex-col gap-3 border-t border-zinc-200 pt-6 dark:border-zinc-800">
           {submitError && (
             <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
               {submitError}
             </p>
+          )}
+          {duplicate && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+              <p className="font-semibold">
+                Looks like you already ran this exact translation.
+              </p>
+              <p className="mt-1 text-xs text-amber-800/90 dark:text-amber-200/90">
+                Matched <span className="font-mono">{duplicate.id}</span> &mdash;{" "}
+                <em>{duplicate.title}</em>, created{" "}
+                {new Date(duplicate.createdAt).toLocaleString()}. We blocked the
+                duplicate to keep your run list clean. Open the existing run, or
+                run it again anyway if you really want a fresh copy.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => router.push(`/runs/${duplicate.id}`)}
+                  className="rounded-full bg-amber-900 px-4 py-1.5 text-xs font-medium text-amber-50 hover:bg-amber-800 dark:bg-amber-200 dark:text-amber-950 dark:hover:bg-amber-100"
+                >
+                  Open existing run
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void submitRun(true)}
+                  disabled={submitting}
+                  className="rounded-full border border-amber-900/40 px-4 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-200/40 dark:text-amber-100 dark:hover:bg-amber-900/40"
+                >
+                  {submitting ? "Starting…" : "Run again anyway"}
+                </button>
+              </div>
+            </div>
           )}
           <div className="flex items-center justify-between">
             <p className="text-xs text-zinc-500">

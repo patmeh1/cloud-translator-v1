@@ -71,3 +71,10 @@ kb/index-cache/
 # ===== Logs =====
 *.log
 logs/
+
+# ===== Azure architecture icon pack (download artifact) =====
+# The official Microsoft Azure icons are gated by a click-through ToS; we keep
+# only the manifest + downloader in source control. The actual SVGs and the
+# upstream ZIP are fetched on-demand via assets/azure-icons/refresh.sh.
+assets/azure-icons/*.zip
+assets/azure-icons/svg/

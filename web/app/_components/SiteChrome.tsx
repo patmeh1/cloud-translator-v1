@@ -5,6 +5,7 @@ const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/translate", label: "Translate" },
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/judging", label: "Judging" },
   { href: "/help", label: "Help" },
 ] as const;
 
