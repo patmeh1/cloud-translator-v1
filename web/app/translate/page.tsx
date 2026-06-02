@@ -125,7 +125,12 @@ export default function TranslatePage() {
         },
         { force },
       );
-      router.push(`/runs/${run.id}`);
+      // Live-API runs have IDs that aren't in the static export's
+      // generateStaticParams list, so navigating to /runs/<new-id>/ would
+      // 404 against Azure Static Web App and fall back to the home page.
+      // Route through /runs/live/?id=... — a non-dynamic page that's always
+      // pre-rendered and reads the id at runtime. See app/runs/live/page.tsx.
+      router.push(`/runs/live/?id=${encodeURIComponent(run.id)}`);
     } catch (err) {
       if (err instanceof DuplicateRunError) {
         setDuplicate({
@@ -386,7 +391,11 @@ export default function TranslatePage() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => router.push(`/runs/${duplicate.id}`)}
+                  onClick={() =>
+                    router.push(
+                      `/runs/live/?id=${encodeURIComponent(duplicate.id)}`,
+                    )
+                  }
                   className="rounded-full bg-amber-900 px-4 py-1.5 text-xs font-medium text-amber-50 hover:bg-amber-800 dark:bg-amber-200 dark:text-amber-950 dark:hover:bg-amber-100"
                 >
                   Open existing run

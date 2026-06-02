@@ -38,7 +38,28 @@ builder.Services.AddSingleton(sp =>
 // Use an explicit factory so DI doesn't pick the greediest constructor
 // (InMemoryRunStore(IEnumerable<Run>)) and inject an empty seed — that would
 // produce a store with zero runs even though RunSeedData.Build() returns four.
-builder.Services.AddSingleton<IRunStore>(_ => new InMemoryRunStore());
+//
+// Phase E backfill: seeded runs in RunSeedData.cs ship without a baked
+// `DiagramMermaid` (they were authored before the live orchestrator existed).
+// Generate one on the fly for any completed seed that has a Mapping but no
+// diagram, so the dashboard's pre-rendered run pages show a real architecture
+// diagram instead of an empty section.
+builder.Services.AddSingleton<IRunStore>(_ =>
+{
+    var seed = RunSeedData.Build().Select(run =>
+    {
+        if (!string.IsNullOrWhiteSpace(run.DiagramMermaid) || run.Mapping.Count == 0)
+        {
+            return run;
+        }
+        var mermaid = StubRunOrchestrator.BuildMermaid(
+            run.SourceCloud,
+            run.IntermediateCloud,
+            run.Mapping);
+        return run with { DiagramMermaid = mermaid };
+    });
+    return new InMemoryRunStore(seed);
+});
 builder.Services.AddSingleton<IRunOrchestrator, StubRunOrchestrator>();
 
 // ---- Observability: Azure Monitor OpenTelemetry (no-op when conn string missing) ----

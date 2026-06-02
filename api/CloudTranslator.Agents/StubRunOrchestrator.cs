@@ -76,6 +76,22 @@ public sealed class StubRunOrchestrator : IRunOrchestrator
                 ? BuildAwsServiceMapping(detected, intermediate)
                 : DefaultMapping(request.SourceCloud, intermediate);
         }
+        else if (request.SourceCloud == SourceCloud.Gcp)
+        {
+            // Mirror of the AWS path: detect service mentions, fall back to a
+            // common-architecture set for image uploads, else use the generic
+            // layer rollup. Without this branch GCP runs always landed in
+            // DefaultMapping which only shows the five-row layer summary.
+            var detected = DetectGcpServices(request);
+            if (detected.Count == 0
+                && request.SourceArtifact?.Kind == SourceArtifactKind.Diagram)
+            {
+                detected = DefaultGcpArchitectureSet();
+            }
+            mapping = detected.Count > 0
+                ? BuildGcpServiceMapping(detected, intermediate)
+                : DefaultMapping(request.SourceCloud, intermediate);
+        }
         else
         {
             mapping = DefaultMapping(request.SourceCloud, intermediate);
@@ -326,6 +342,157 @@ public sealed class StubRunOrchestrator : IRunOrchestrator
             .ToList();
     }
 
+    // ---------- GCP service catalog ----------
+    // Mirror of KnownAwsServices for Google Cloud workloads. Keeps the same
+    // shape/conventions so we can light up service-level Mermaid diagrams +
+    // mapping tables for GCP samples (Terraform / k8s / prose). Without this
+    // catalog GCP runs would fall back to the generic five-row layer rollup.
+
+    private sealed record GcpServiceEntry(
+        string GcpName,
+        string AzureService,
+        MappingLayer Layer,
+        string Notes,
+        string[] Keywords);
+
+    /// <summary>Curated GCP → Azure service catalog. Order = tie-break order
+    /// (more specific keywords first). Keywords matched case-insensitively
+    /// with word boundaries against prose + artifact name + artifact prose.</summary>
+    private static readonly IReadOnlyList<GcpServiceEntry> KnownGcpServices = new[]
+    {
+        // Edge / networking
+        new GcpServiceEntry("Cloud CDN",                "Azure Front Door · CDN",                            MappingLayer.Networking,    "Edge caching with WAF in a single SKU.",                    new[] { "Cloud CDN" }),
+        new GcpServiceEntry("Cloud DNS",                "Azure DNS",                                         MappingLayer.Networking,    "Authoritative DNS with alias records.",                     new[] { "Cloud DNS", "google_dns" }),
+        new GcpServiceEntry("Cloud Load Balancing",     "Azure Front Door · Application Gateway",            MappingLayer.Networking,    "Global L7 (Front Door) or regional L7 (App Gateway).",      new[] { "GCLB", "Cloud Load Balanc", "google_compute_global_forwarding_rule", "google_compute_url_map" }),
+        new GcpServiceEntry("VPC",                      "VNet · NSGs",                                       MappingLayer.Networking,    "Subnets + firewall rules → VNet + NSGs.",                   new[] { "google_compute_network", "\\bVPC\\b" }),
+        new GcpServiceEntry("Cloud Armor",              "Azure Web Application Firewall",                    MappingLayer.Networking,    "WAF + DDoS bundled with Front Door / App Gateway.",         new[] { "Cloud Armor" }),
+        new GcpServiceEntry("Cloud NAT",                "Azure NAT Gateway",                                 MappingLayer.Networking,    "Outbound SNAT for private subnets.",                        new[] { "Cloud NAT", "google_compute_router_nat" }),
+
+        // API / messaging / integration
+        new GcpServiceEntry("Apigee",                   "Azure API Management",                              MappingLayer.Integration,   "Full lifecycle API management with developer portal.",      new[] { "Apigee" }),
+        new GcpServiceEntry("Cloud Endpoints",          "Azure API Management Consumption",                  MappingLayer.Integration,   "Lightweight OpenAPI/gRPC façade.",                          new[] { "Cloud Endpoints" }),
+        new GcpServiceEntry("Pub/Sub",                  "Azure Event Hubs · Service Bus",                    MappingLayer.Integration,   "High-throughput pub/sub → Event Hubs; FIFO → Service Bus.", new[] { "Pub/Sub", "PubSub", "google_pubsub" }),
+        new GcpServiceEntry("Eventarc",                 "Azure Event Grid",                                  MappingLayer.Integration,   "CloudEvents routing across the platform.",                  new[] { "Eventarc" }),
+        new GcpServiceEntry("Cloud Tasks",              "Azure Storage Queues · Service Bus",                MappingLayer.Integration,   "Task queues for HTTP-target workers.",                      new[] { "Cloud Tasks" }),
+        new GcpServiceEntry("Cloud Scheduler",          "Azure Logic Apps · Functions Timer Trigger",        MappingLayer.Integration,   "Cron-style invocations.",                                   new[] { "Cloud Scheduler" }),
+        new GcpServiceEntry("Workflows",                "Azure Logic Apps · Durable Functions",              MappingLayer.Integration,   "Declarative orchestration → Logic Apps; code → Durable.",   new[] { "google_workflows", "GCP Workflows" }),
+
+        // Compute
+        new GcpServiceEntry("Cloud Functions",          "Azure Functions",                                   MappingLayer.Compute,       "Flex Consumption matches CF Gen 2 economics.",              new[] { "Cloud Functions", "google_cloudfunctions" }),
+        new GcpServiceEntry("Cloud Run",                "Azure Container Apps",                              MappingLayer.Compute,       "Serverless containers, scale-to-zero, Dapr + KEDA.",        new[] { "Cloud Run", "google_cloud_run" }),
+        new GcpServiceEntry("Compute Engine",           "Azure Virtual Machines",                            MappingLayer.Compute,       "Reserved Instances + Hybrid Benefit stack here.",           new[] { "Compute Engine", "\\bGCE\\b", "google_compute_instance" }),
+        new GcpServiceEntry("GKE",                      "Azure Kubernetes Service",                          MappingLayer.Compute,       "AKS Automatic ≈ GKE Autopilot.",                            new[] { "\\bGKE\\b", "Google Kubernetes Engine", "google_container_cluster" }),
+        new GcpServiceEntry("App Engine",               "Azure App Service",                                 MappingLayer.Compute,       "PaaS with deploy slots, autoscale, custom domains.",        new[] { "App Engine", "google_app_engine" }),
+        new GcpServiceEntry("Cloud Build",              "GitHub Actions · Azure DevOps Pipelines",           MappingLayer.Compute,       "Build-as-a-service with Microsoft-hosted runners.",         new[] { "Cloud Build", "google_cloudbuild" }),
+        new GcpServiceEntry("Artifact Registry",        "Azure Container Registry",                          MappingLayer.Compute,       "OCI + npm + Maven feeds in one registry.",                  new[] { "Artifact Registry", "google_artifact_registry" }),
+        new GcpServiceEntry("Dataflow",                 "Azure Stream Analytics · Event Hubs",               MappingLayer.Compute,       "Streaming pipelines (Apache Beam) → Stream Analytics.",     new[] { "Dataflow", "google_dataflow" }),
+        new GcpServiceEntry("Dataproc",                 "Microsoft Fabric · HDInsight",                      MappingLayer.Compute,       "Managed Spark / Hadoop → Fabric Spark.",                    new[] { "Dataproc", "google_dataproc" }),
+
+        // Data / analytics
+        new GcpServiceEntry("Cloud Storage",            "Azure Blob Storage",                                MappingLayer.Data,          "Buckets → containers, objects → blobs.",                    new[] { "\\bGCS\\b", "Cloud Storage", "google_storage_bucket" }),
+        new GcpServiceEntry("Cloud SQL",                "Azure DB for PostgreSQL · Azure SQL",               MappingLayer.Data,          "Flexible Server for Postgres/MySQL; Azure SQL for SQL.",    new[] { "Cloud SQL", "google_sql" }),
+        new GcpServiceEntry("Spanner",                  "Azure Cosmos DB for PostgreSQL",                    MappingLayer.Data,          "Globally distributed relational; pick CMP for HA.",         new[] { "Spanner", "google_spanner" }),
+        new GcpServiceEntry("Firestore",                "Azure Cosmos DB (NoSQL API)",                       MappingLayer.Data,          "Document store with multi-region replication.",             new[] { "Firestore", "google_firestore" }),
+        new GcpServiceEntry("Bigtable",                 "Azure Cosmos DB (Cassandra API)",                   MappingLayer.Data,          "Wide-column store with predictable latency.",               new[] { "Bigtable", "google_bigtable" }),
+        new GcpServiceEntry("BigQuery",                 "Microsoft Fabric Warehouse · Synapse Serverless",   MappingLayer.Data,          "Serverless MPP analytics; same pay-per-scan economics.",    new[] { "BigQuery", "google_bigquery" }),
+        new GcpServiceEntry("Memorystore",              "Azure Managed Redis",                               MappingLayer.Data,          "Drop-in Redis with Enterprise tier features.",              new[] { "Memorystore", "google_redis" }),
+        new GcpServiceEntry("Filestore",                "Azure Files (Premium)",                             MappingLayer.Data,          "Managed NFS/SMB shares.",                                   new[] { "Filestore", "google_filestore" }),
+
+        // Identity / secrets
+        new GcpServiceEntry("Cloud IAM",                "Microsoft Entra ID · Azure RBAC",                   MappingLayer.Identity,      "Workforce identity + scoped role assignments.",             new[] { "Cloud IAM", "google_project_iam", "google_service_account" }),
+        new GcpServiceEntry("Workload Identity Federation", "Federated Managed Identities · Entra Workload ID", MappingLayer.Identity,  "Keyless OIDC trust from GitHub/AWS/etc.",                    new[] { "Workload Identity Federation", "\\bWIF\\b" }),
+        new GcpServiceEntry("Cloud KMS",                "Azure Key Vault (HSM)",                             MappingLayer.Identity,      "Customer-managed keys with HSM-backed tier.",               new[] { "Cloud KMS", "google_kms" }),
+        new GcpServiceEntry("Secret Manager",           "Azure Key Vault",                                   MappingLayer.Identity,      "Reference via @Microsoft.KeyVault references.",             new[] { "Secret Manager", "google_secret_manager" }),
+        new GcpServiceEntry("Identity Platform",        "Microsoft Entra External ID",                       MappingLayer.Identity,      "Cognito/Auth0-class CIAM for consumer apps.",               new[] { "Identity Platform", "Firebase Auth" }),
+
+        // Observability
+        new GcpServiceEntry("Cloud Logging",            "Azure Log Analytics",                               MappingLayer.Observability, "Single workspace for logs across resources.",               new[] { "Cloud Logging", "Stackdriver Logging" }),
+        new GcpServiceEntry("Cloud Monitoring",         "Azure Monitor · Application Insights",              MappingLayer.Observability, "Metrics, traces, alerts; OpenTelemetry-native.",            new[] { "Cloud Monitoring", "Stackdriver Monitoring" }),
+        new GcpServiceEntry("Cloud Trace",              "Application Insights distributed tracing",          MappingLayer.Observability, "OTel ingestion + dependency map.",                          new[] { "Cloud Trace" }),
+        new GcpServiceEntry("Error Reporting",          "Application Insights Failures",                     MappingLayer.Observability, "Exception aggregation + alerting.",                         new[] { "Error Reporting" }),
+
+        // AI / ML
+        new GcpServiceEntry("Vertex AI",                "Azure Machine Learning · Foundry",                  MappingLayer.Compute,       "Notebook → training → endpoint lifecycle in Foundry.",      new[] { "Vertex AI" }),
+        new GcpServiceEntry("Document AI",              "Azure AI Document Intelligence",                    MappingLayer.Compute,       "Prebuilt + custom document extraction.",                    new[] { "Document AI" }),
+        new GcpServiceEntry("Vision AI",                "Azure AI Vision",                                   MappingLayer.Compute,       "Image tagging, OCR, face / landmark detection.",            new[] { "Vision AI" }),
+        new GcpServiceEntry("Speech-to-Text",           "Azure AI Speech (Speech-to-Text)",                  MappingLayer.Compute,       "Real-time and batch with custom vocab.",                    new[] { "Speech-to-Text" }),
+        new GcpServiceEntry("Text-to-Speech",           "Azure AI Speech (Text-to-Speech)",                  MappingLayer.Compute,       "Neural voices with style + role controls.",                 new[] { "Text-to-Speech" }),
+        new GcpServiceEntry("Natural Language API",     "Azure AI Language",                                 MappingLayer.Compute,       "NER, sentiment, key-phrase extraction.",                    new[] { "Natural Language API" }),
+    };
+
+    /// <summary>Scan the request's prose + artifact name + artifact prose for
+    /// GCP service mentions. Mirror of <see cref="DetectAwsServices"/>.</summary>
+    private static IReadOnlyList<GcpServiceEntry> DetectGcpServices(RunRequest request)
+    {
+        var haystack = string.Join(" \n ", new[]
+        {
+            request.Prose,
+            request.SourceArtifact?.Name,
+            request.SourceArtifact?.Prose,
+            request.Title
+        }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        if (haystack.Length == 0) return Array.Empty<GcpServiceEntry>();
+
+        var hits = new List<GcpServiceEntry>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var svc in KnownGcpServices)
+        {
+            foreach (var kw in svc.Keywords)
+            {
+                var pattern = kw.StartsWith("\\b", StringComparison.Ordinal)
+                    ? kw
+                    : "\\b" + System.Text.RegularExpressions.Regex.Escape(kw) + "\\b";
+                if (System.Text.RegularExpressions.Regex.IsMatch(
+                        haystack, pattern,
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                {
+                    if (seen.Add(svc.GcpName))
+                    {
+                        hits.Add(svc);
+                    }
+                    break;
+                }
+            }
+        }
+        return hits;
+    }
+
+    /// <summary>Default "common GCP web architecture" set used when an image
+    /// is uploaded without prose (Phase 1.1 OCR fills this in for real).</summary>
+    private static IReadOnlyList<GcpServiceEntry> DefaultGcpArchitectureSet()
+    {
+        var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Cloud CDN", "Cloud Storage", "Identity Platform",
+            "Cloud Endpoints", "Cloud Functions", "Cloud Run",
+            "Firestore", "GKE", "Artifact Registry",
+            "BigQuery", "Pub/Sub", "Cloud Build",
+            "Cloud Monitoring", "Cloud IAM"
+        };
+        return KnownGcpServices.Where(s => keep.Contains(s.GcpName)).ToList();
+    }
+
+    /// <summary>Convert detected GCP services to mapping rows.</summary>
+    private static IReadOnlyList<MappingRow> BuildGcpServiceMapping(
+        IReadOnlyList<GcpServiceEntry> detected,
+        SourceCloud intermediate)
+    {
+        var midLabel = intermediate == SourceCloud.Aws
+            ? "AWS equivalent reviewed"
+            : "Reviewed";
+        return detected
+            .Select(s => new MappingRow
+            {
+                Layer = s.Layer,
+                Source = s.GcpName,
+                Intermediate = midLabel,
+                Azure = s.AzureService,
+                Notes = s.Notes
+            })
+            .ToList();
+    }
+
     private static CostSummary DefaultCost() => new()
     {
         InputTokens = 0,
@@ -506,7 +673,13 @@ public sealed class StubRunOrchestrator : IRunOrchestrator
         return sb.ToString();
     }
 
-    private static string BuildMermaid(
+    /// <summary>
+    /// Generate a Mermaid architecture diagram for the given mapping. Exposed
+    /// publicly so the API startup can backfill seeded runs that ship without
+    /// a pre-baked diagram (kept private for years; promoted to public in
+    /// Phase E once we needed seed-data parity with live POSTed runs).
+    /// </summary>
+    public static string BuildMermaid(
         SourceCloud source,
         SourceCloud intermediate,
         IReadOnlyList<MappingRow> mapping)
